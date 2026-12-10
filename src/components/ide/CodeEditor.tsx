@@ -53,6 +53,7 @@ if (typeof window !== "undefined") {
 }
 
 interface CodeEditorProps {
+  readOnly?: boolean;
   path: string;
   content: string;
   theme: "dark" | "light";
@@ -61,6 +62,7 @@ interface CodeEditorProps {
 }
 
 export default function CodeEditor({
+  readOnly,
   path,
   content,
   theme,
@@ -92,6 +94,7 @@ export default function CodeEditor({
         padding: { top: 12 },
         smoothScrolling: true,
         cursorBlinking: "smooth",
+        readOnly: Boolean(readOnly),
       }}
     />
   );

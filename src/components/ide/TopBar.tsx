@@ -1,20 +1,43 @@
 "use client";
 
-import { Code2, Moon, Play, Sun } from "lucide-react";
-import { PROJECT_NAME } from "@/lib/workspace";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Code2,
+  Eye,
+  Globe,
+  Lock,
+  LogIn,
+  LogOut,
+  Moon,
+  Play,
+  Sun,
+} from "lucide-react";
 
 interface TopBarProps {
   theme: "dark" | "light";
+  projectName: string;
   activeFileName: string | null;
+  readOnly?: boolean;
+  visibility?: "private" | "public" | null;
+  user: { name: string; email: string } | null;
   onToggleTheme: () => void;
   onRun: () => void;
+  onLoginClick: () => void;
+  onLogout: () => void;
 }
 
 export default function TopBar({
   theme,
+  projectName,
   activeFileName,
+  readOnly,
+  visibility,
+  user,
   onToggleTheme,
   onRun,
+  onLoginClick,
+  onLogout,
 }: TopBarProps) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-100 px-3 dark:border-white/10 dark:bg-[#181818]">
@@ -27,13 +50,31 @@ export default function TopBar({
         </span>
       </div>
 
-      <span className="hidden text-slate-300 dark:text-slate-600 sm:inline">
-        /
-      </span>
+      <Link
+        href="/"
+        title="Dashboard"
+        aria-label="Back to dashboard"
+        className="grid size-8 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+      >
+        <ArrowLeft size={16} />
+      </Link>
       <span className="hidden truncate text-sm text-slate-500 dark:text-slate-400 sm:block">
-        {PROJECT_NAME}
+        <span className="font-medium text-slate-700 dark:text-slate-200">
+          {projectName}
+        </span>
         {activeFileName ? ` / ${activeFileName}` : ""}
       </span>
+      {visibility && (
+        <span className="hidden shrink-0 items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300 md:flex">
+          {visibility === "public" ? <Globe size={11} /> : <Lock size={11} />}
+          {visibility}
+        </span>
+      )}
+      {readOnly && (
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+          <Eye size={11} /> read-only
+        </span>
+      )}
 
       <div className="ml-auto flex items-center gap-2">
         <button
@@ -52,6 +93,38 @@ export default function TopBar({
         >
           {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
         </button>
+
+        {user ? (
+          <div className="flex items-center gap-2">
+            <span
+              title={user.email}
+              className="grid size-8 place-items-center rounded-full bg-emerald-500/15 text-sm font-semibold text-emerald-600 dark:text-emerald-400"
+            >
+              {(user.name || user.email).charAt(0).toUpperCase()}
+            </span>
+            <span className="hidden max-w-32 truncate text-sm text-slate-700 dark:text-slate-200 md:block">
+              {user.name}
+            </span>
+            <button
+              type="button"
+              onClick={onLogout}
+              aria-label="Logout"
+              title="Logout"
+              className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onLoginClick}
+            className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-200 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
+          >
+            <LogIn size={14} />
+            Login
+          </button>
+        )}
       </div>
     </header>
   );

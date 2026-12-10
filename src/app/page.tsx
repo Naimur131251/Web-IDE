@@ -1,5 +1,5 @@
-import IdeShell from "@/components/ide/IdeShell";
+import Dashboard from "@/components/dashboard/Dashboard";
 
 export default function Home() {
-  return <IdeShell />;
+  return <Dashboard />;
 }

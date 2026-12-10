@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { FileCode2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FileCode2, Loader2 } from "lucide-react";
 import {
   collectFilePaths,
   createNode,
@@ -10,6 +12,7 @@ import {
   findNode,
   INITIAL_TREE,
   languageFromName,
+  PROJECT_NAME,
   remapPaths,
   renameNode,
   updateFileContent,
@@ -17,6 +20,7 @@ import {
   type TreeNode,
 } from "@/lib/workspace";
 import type { ProjectTemplate } from "@/lib/templates";
+import { signOut, useSession } from "@/lib/auth-client";
 import TopBar from "./TopBar";
 import ActivityBar from "./ActivityBar";
 import Explorer from "./Explorer";
@@ -24,6 +28,7 @@ import EditorTabs from "./EditorTabs";
 import BottomPanel from "./BottomPanel";
 import StatusBar from "./StatusBar";
 import TemplatePicker from "./TemplatePicker";
+import AuthDialog from "./AuthDialog";
 
 // Monaco needs the browser (window), so never render it on the server.
 const CodeEditor = dynamic(() => import("./CodeEditor"), {
@@ -43,7 +48,13 @@ interface SavedWorkspace {
   activePath: string | null;
 }
 
-export default function IdeShell() {
+interface IdeShellProps {
+  mode: "guest" | "cloud";
+  projectId?: string;
+}
+
+export default function IdeShell({ mode, projectId }: IdeShellProps) {
+  const router = useRouter();
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [tree, setTree] = useState<TreeNode[]>(INITIAL_TREE);
   const [openTabs, setOpenTabs] = useState<string[]>([
@@ -58,12 +69,36 @@ export default function IdeShell() {
   const [outputLines, setOutputLines] = useState<string[]>([]);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [dbConfigured, setDbConfigured] = useState(false);
+
+  // Cloud project state
+  const [projectName, setProjectName] = useState(
+    mode === "guest" ? "Guest project" : PROJECT_NAME,
+  );
+  const [visibility, setVisibility] = useState<"private" | "public" | null>(
+    null,
+  );
+  const [readOnly, setReadOnly] = useState(mode === "cloud");
+  const [loadState, setLoadState] = useState<
+    "loading" | "ready" | "not-found" | "error"
+  >(mode === "cloud" ? "loading" : "ready");
   const loadedRef = useRef(false);
 
-  // Restore the workspace saved in this browser (Phase 3 moves this to MongoDB).
-  // This must run after mount: localStorage does not exist during SSR, and
-  // reading it in the first client render would cause a hydration mismatch.
+  const { data: session } = useSession();
+  const user = session?.user ?? null;
+
   useEffect(() => {
+    fetch("/api/config")
+      .then((res) => res.json())
+      .then((data) => setDbConfigured(Boolean(data.dbConfigured)))
+      .catch(() => setDbConfigured(false));
+  }, []);
+
+  // Guest mode: restore the workspace saved in this browser.
+  // Must run after mount (localStorage does not exist during SSR).
+  useEffect(() => {
+    if (mode !== "guest") return;
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -87,43 +122,106 @@ export default function IdeShell() {
     }
     loadedRef.current = true;
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [mode]);
 
-  // Auto-save to localStorage shortly after any change.
+  // Cloud mode: load the project from MongoDB.
   useEffect(() => {
-    if (!loadedRef.current) return;
-    setSaved(false);
-    const timer = setTimeout(() => {
+    if (mode !== "cloud" || !projectId) return;
+    let cancelled = false;
+    (async () => {
       try {
-        const data: SavedWorkspace = { tree, openTabs, activePath };
+        const res = await fetch(`/api/projects/${projectId}`);
+        if (res.status === 404) {
+          if (!cancelled) setLoadState("not-found");
+          return;
+        }
+        if (!res.ok) throw new Error("load failed");
+        const data = await res.json();
+        if (cancelled) return;
+        const project = data.project;
+        setProjectName(project.name);
+        setVisibility(project.visibility);
+        setReadOnly(!project.isOwner);
+        setTree(project.tree);
+        const tabs = (project.openTabs ?? []).filter(
+          (path: string) => findNode(project.tree, path)?.type === "file",
+        );
+        setOpenTabs(tabs);
+        setActivePath(
+          project.activePath && tabs.includes(project.activePath)
+            ? project.activePath
+            : (tabs[tabs.length - 1] ?? null),
+        );
+        setDirtyPaths(new Set());
+        loadedRef.current = true;
+        setLoadState("ready");
+        if (!project.isOwner) {
+          setOutputLines((lines) => [
+            ...lines,
+            "👁 এটা public project — read-only, edit করা যাবে না।",
+            "",
+          ]);
+        }
+      } catch {
+        if (!cancelled) setLoadState("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, projectId, user?.id]);
+
+  const saveWorkspace = useCallback(
+    async (data: SavedWorkspace): Promise<boolean> => {
+      try {
+        if (mode === "cloud") {
+          if (readOnly || !projectId) return true;
+          const res = await fetch(`/api/projects/${projectId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+          return res.ok;
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [mode, projectId, readOnly],
+  );
+
+  // Auto-save shortly after any change.
+  useEffect(() => {
+    if (!loadedRef.current || loadState !== "ready" || readOnly) return;
+    setSaved(false);
+    const timer = setTimeout(async () => {
+      const ok = await saveWorkspace({ tree, openTabs, activePath });
+      if (ok) {
         setDirtyPaths(new Set());
         setSaved(true);
-      } catch {
-        // Storage full/blocked: keep the dirty markers.
       }
     }, 800);
     return () => clearTimeout(timer);
-  }, [tree, openTabs, activePath]);
+  }, [tree, openTabs, activePath, loadState, readOnly, saveWorkspace]);
 
   // Ctrl+S saves immediately.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        try {
-          const data: SavedWorkspace = { tree, openTabs, activePath };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          setDirtyPaths(new Set());
-          setSaved(true);
-        } catch {
-          // ignore
-        }
+        void saveWorkspace({ tree, openTabs, activePath }).then((ok) => {
+          if (ok) {
+            setDirtyPaths(new Set());
+            setSaved(true);
+          }
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tree, openTabs, activePath]);
+  }, [tree, openTabs, activePath, saveWorkspace]);
 
   const activeNode = useMemo(
     () => (activePath ? findNode(tree, activePath) : null),
@@ -203,7 +301,6 @@ export default function IdeShell() {
   );
 
   const handlePickTemplate = useCallback((template: ProjectTemplate) => {
-    // Deep-copy so later edits never mutate the template definition.
     setTree(JSON.parse(JSON.stringify(template.tree)) as TreeNode[]);
     setOpenTabs([template.openFile]);
     setActivePath(template.openFile);
@@ -227,16 +324,82 @@ export default function IdeShell() {
     ]);
   }, [activePath]);
 
+  if (loadState === "loading") {
+    return (
+      <div className="flex h-dvh items-center justify-center gap-2 bg-[#1e1e1e] text-sm text-slate-400">
+        <Loader2 size={16} className="animate-spin" /> Project load হচ্ছে…
+      </div>
+    );
+  }
+
+  if (loadState === "not-found" || loadState === "error") {
+    return (
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#1e1e1e] px-4 text-center">
+        <p className="text-lg font-semibold text-slate-100">
+          {loadState === "not-found"
+            ? "Project খুঁজে পাওয়া যায়নি"
+            : "Project load হয়নি"}
+        </p>
+        <p className="max-w-sm text-sm text-slate-400">
+          {loadState === "not-found"
+            ? "Project-টা private হতে পারে, অথবা delete হয়ে গেছে। নিজের project হলে login করে আবার চেষ্টা করো।"
+            : "Database-এর সাথে যোগাযোগ হয়নি। একটু পরে আবার চেষ্টা করো।"}
+        </p>
+        <div className="mt-2 flex gap-2">
+          <Link
+            href="/"
+            className="rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-600"
+          >
+            Dashboard-এ যাও
+          </Link>
+          {!user && (
+            <button
+              type="button"
+              onClick={() => setAuthDialogOpen(true)}
+              className="rounded-md border border-white/20 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10"
+            >
+              Login
+            </button>
+          )}
+        </div>
+        {authDialogOpen && (
+          <div className="dark">
+            <AuthDialog
+              dbConfigured={dbConfigured}
+              onClose={() => setAuthDialogOpen(false)}
+              onSuccess={() => setAuthDialogOpen(false)}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={theme === "dark" ? "dark" : ""}>
-      <div className="flex h-dvh flex-col bg-white text-slate-800 dark:bg-[#1e1e1e] dark:text-slate-100">
+      <div className="flex h-dvh flex-col overflow-hidden bg-white text-slate-800 dark:bg-[#1e1e1e] dark:text-slate-100">
         <TopBar
           theme={theme}
+          projectName={projectName}
           activeFileName={activePath}
+          readOnly={readOnly}
+          visibility={visibility}
+          user={user ? { name: user.name, email: user.email } : null}
           onToggleTheme={() =>
             setTheme((t) => (t === "dark" ? "light" : "dark"))
           }
           onRun={handleRun}
+          onLoginClick={() => setAuthDialogOpen(true)}
+          onLogout={async () => {
+            await signOut();
+            if (mode === "cloud") router.push("/");
+            else
+              setOutputLines((lines) => [
+                ...lines,
+                "Logout হয়েছে — guest mode।",
+                "",
+              ]);
+          }}
         />
 
         <div className="flex min-h-0 flex-1">
@@ -246,6 +409,8 @@ export default function IdeShell() {
           />
           {explorerOpen && (
             <Explorer
+              projectName={projectName}
+              readOnly={readOnly}
               tree={tree}
               activePath={activePath}
               dirtyPaths={dirtyPaths}
@@ -268,6 +433,7 @@ export default function IdeShell() {
             <div className="min-h-0 flex-1">
               {activePath && activeNode?.type === "file" ? (
                 <CodeEditor
+                  readOnly={readOnly}
                   path={activePath}
                   content={activeNode.content ?? ""}
                   theme={theme}
@@ -301,7 +467,14 @@ export default function IdeShell() {
         />
       </div>
 
-      {templatePickerOpen && (
+      {authDialogOpen && (
+        <AuthDialog
+          dbConfigured={dbConfigured}
+          onClose={() => setAuthDialogOpen(false)}
+          onSuccess={() => setAuthDialogOpen(false)}
+        />
+      )}
+      {templatePickerOpen && !readOnly && (
         <TemplatePicker
           onPick={handlePickTemplate}
           onClose={() => setTemplatePickerOpen(false)}

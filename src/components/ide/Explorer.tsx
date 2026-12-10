@@ -17,12 +17,13 @@ import {
 import {
   fileColor,
   isValidName,
-  PROJECT_NAME,
   type NodeType,
   type TreeNode,
 } from "@/lib/workspace";
 
 interface ExplorerProps {
+  projectName: string;
+  readOnly?: boolean;
   tree: TreeNode[];
   activePath: string | null;
   dirtyPaths: Set<string>;
@@ -40,6 +41,8 @@ interface Creating {
 }
 
 export default function Explorer({
+  projectName,
+  readOnly,
   tree,
   activePath,
   dirtyPaths,
@@ -207,36 +210,38 @@ export default function Explorer({
                       <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
                     )}
                   </button>
-                  <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
-                    {isFolder && (
-                      <>
-                        <RowAction
-                          label="New file"
-                          onClick={() => startCreate(path, "file")}
-                          icon={<FilePlus2 size={13} />}
-                        />
-                        <RowAction
-                          label="New folder"
-                          onClick={() => startCreate(path, "folder")}
-                          icon={<FolderPlus size={13} />}
-                        />
-                      </>
-                    )}
-                    <RowAction
-                      label="Rename"
-                      onClick={() => {
-                        setError(null);
-                        setCreating(null);
-                        setRenamingPath(path);
-                      }}
-                      icon={<Pencil size={13} />}
-                    />
-                    <RowAction
-                      label="Delete"
-                      onClick={() => setDeleteTarget({ path, node })}
-                      icon={<Trash2 size={13} />}
-                    />
-                  </span>
+                  {!readOnly && (
+                    <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                      {isFolder && (
+                        <>
+                          <RowAction
+                            label="New file"
+                            onClick={() => startCreate(path, "file")}
+                            icon={<FilePlus2 size={13} />}
+                          />
+                          <RowAction
+                            label="New folder"
+                            onClick={() => startCreate(path, "folder")}
+                            icon={<FolderPlus size={13} />}
+                          />
+                        </>
+                      )}
+                      <RowAction
+                        label="Rename"
+                        onClick={() => {
+                          setError(null);
+                          setCreating(null);
+                          setRenamingPath(path);
+                        }}
+                        icon={<Pencil size={13} />}
+                      />
+                      <RowAction
+                        label="Delete"
+                        onClick={() => setDeleteTarget({ path, node })}
+                        icon={<Trash2 size={13} />}
+                      />
+                    </span>
+                  )}
                 </>
               )}
             </div>
@@ -265,48 +270,50 @@ export default function Explorer({
         <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
           Explorer
         </p>
-        <div className="ml-auto flex items-center gap-0.5">
-          <button
-            type="button"
-            title="New file"
-            aria-label="New file"
-            className={headerButton}
-            onClick={() =>
-              startCreate(selectedFolder(selectedPath, tree), "file")
-            }
-          >
-            <FilePlus2 size={15} />
-          </button>
-          <button
-            type="button"
-            title="New folder"
-            aria-label="New folder"
-            className={headerButton}
-            onClick={() =>
-              startCreate(selectedFolder(selectedPath, tree), "folder")
-            }
-          >
-            <FolderPlus size={15} />
-          </button>
-          <button
-            type="button"
-            title="New project from template"
-            aria-label="New project from template"
-            className={headerButton}
-            onClick={onNewFromTemplate}
-          >
-            <LayoutTemplate size={15} />
-          </button>
-          <button
-            type="button"
-            title="Collapse folders"
-            aria-label="Collapse folders"
-            className={headerButton}
-            onClick={() => setExpanded(new Set())}
-          >
-            <ChevronsDownUp size={15} />
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="ml-auto flex items-center gap-0.5">
+            <button
+              type="button"
+              title="New file"
+              aria-label="New file"
+              className={headerButton}
+              onClick={() =>
+                startCreate(selectedFolder(selectedPath, tree), "file")
+              }
+            >
+              <FilePlus2 size={15} />
+            </button>
+            <button
+              type="button"
+              title="New folder"
+              aria-label="New folder"
+              className={headerButton}
+              onClick={() =>
+                startCreate(selectedFolder(selectedPath, tree), "folder")
+              }
+            >
+              <FolderPlus size={15} />
+            </button>
+            <button
+              type="button"
+              title="New project from template"
+              aria-label="New project from template"
+              className={headerButton}
+              onClick={onNewFromTemplate}
+            >
+              <LayoutTemplate size={15} />
+            </button>
+            <button
+              type="button"
+              title="Collapse folders"
+              aria-label="Collapse folders"
+              className={headerButton}
+              onClick={() => setExpanded(new Set())}
+            >
+              <ChevronsDownUp size={15} />
+            </button>
+          </div>
+        )}
       </div>
 
       <button
@@ -315,7 +322,7 @@ export default function Explorer({
         onClick={() => setSelectedPath("")}
       >
         <ChevronDown size={14} />
-        <span className="truncate">{PROJECT_NAME}</span>
+        <span className="truncate">{projectName}</span>
       </button>
 
       {error && (
