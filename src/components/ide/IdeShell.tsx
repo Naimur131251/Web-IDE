@@ -22,12 +22,14 @@ import {
 import type { ProjectTemplate } from "@/lib/templates";
 import { signOut, useSession } from "@/lib/auth-client";
 import TopBar from "./TopBar";
-import ActivityBar from "./ActivityBar";
+import ActivityBar, { type SidePanel } from "./ActivityBar";
+import SourceControlPanel from "./SourceControlPanel";
+import SecretsPanel from "./SecretsPanel";
 import Explorer from "./Explorer";
 import EditorTabs from "./EditorTabs";
 import BottomPanel, { type OutputLine } from "./BottomPanel";
 import { runnableLanguage, runJavaScript, runRemote } from "@/lib/runner";
-import { previewEntry } from "@/lib/preview";
+import { previewTarget } from "@/lib/preview";
 import PreviewPanel from "./PreviewPanel";
 import ShareDialog from "./ShareDialog";
 import { downloadProjectZip } from "@/lib/zip";
@@ -69,7 +71,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const [activePath, setActivePath] = useState<string | null>("script.js");
   const [dirtyPaths, setDirtyPaths] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState(true);
-  const [explorerOpen, setExplorerOpen] = useState(true);
+  const [sidePanel, setSidePanel] = useState<SidePanel | null>("explorer");
   const [panelOpen, setPanelOpen] = useState(true);
   const [outputLines, setOutputLines] = useState<OutputLine[]>([]);
   const [stdin, setStdin] = useState("");
@@ -90,6 +92,8 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const [visibility, setVisibility] = useState<"private" | "public" | null>(
     null,
   );
+  const [repoUrl, setRepoUrl] = useState<string | null>(null);
+  const [envSecrets, setEnvSecrets] = useState<Record<string, string>>({});
   const [readOnly, setReadOnly] = useState(mode === "cloud");
   const [loadState, setLoadState] = useState<
     "loading" | "ready" | "not-found" | "error"
@@ -152,6 +156,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
         const project = data.project;
         setProjectName(project.name);
         setVisibility(project.visibility);
+        setRepoUrl(project.repoUrl ?? null);
         setReadOnly(!project.isOwner);
         setTree(project.tree);
         const tabs = (project.openTabs ?? []).filter(
@@ -183,6 +188,31 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
       cancelled = true;
     };
   }, [mode, projectId, user?.id]);
+
+  // Owner's env secrets, for JS run + preview injection (never for viewers).
+  useEffect(() => {
+    if (mode !== "cloud" || !projectId || readOnly || loadState !== "ready")
+      return;
+    let cancelled = false;
+    fetch(`/api/projects/${projectId}/secrets`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.secrets) {
+          setEnvSecrets(
+            Object.fromEntries(
+              (data.secrets as { key: string; value: string }[]).map((s) => [
+                s.key,
+                s.value,
+              ]),
+            ),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, projectId, readOnly, loadState]);
 
   const saveWorkspace = useCallback(
     async (data: SavedWorkspace): Promise<boolean> => {
@@ -342,7 +372,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     }
     const language = runnableLanguage(activePath);
     if (!language) {
-      if (/\.html?$/i.test(activePath)) {
+      if (/\.(html?|jsx|tsx)$/i.test(activePath)) {
         setPreviewOpen(true);
         setOutputLines((lines) => [
           ...lines,
@@ -369,7 +399,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     try {
       let result;
       if (language === "javascript") {
-        const run = runJavaScript(code);
+        const run = runJavaScript(code, envSecrets);
         runStopRef.current = run.stop;
         result = await run.promise;
       } else {
@@ -421,7 +451,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
       runAbortRef.current = null;
       runStopRef.current = null;
     }
-  }, [activePath, activeNode, running, stdin]);
+  }, [activePath, activeNode, running, stdin, envSecrets]);
 
   // Ctrl+Enter runs the active file.
   useEffect(() => {
@@ -522,11 +552,14 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           }
           previewOpen={previewOpen}
           onTogglePreview={() => {
-            if (!previewOpen && !previewEntry(tree, activePath)) {
+            if (!previewOpen && !previewTarget(tree, activePath)) {
               setPanelOpen(true);
               setOutputLines((lines) => [
                 ...lines,
-                { text: "Preview-এর জন্য একটা HTML file লাগবে।", kind: "info" },
+                {
+                  text: "Preview-এর জন্য একটা HTML বা React (JSX/TSX) file লাগবে।",
+                  kind: "info",
+                },
               ]);
               return;
             }
@@ -549,10 +582,48 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
 
         <div className="flex min-h-0 flex-1">
           <ActivityBar
-            explorerOpen={explorerOpen}
-            onToggleExplorer={() => setExplorerOpen((open) => !open)}
+            activePanel={sidePanel}
+            onSelectPanel={(panel) =>
+              setSidePanel((current) => (current === panel ? null : panel))
+            }
           />
-          {explorerOpen && (
+          {sidePanel === "git" && (
+            <SourceControlPanel
+              mode={mode}
+              projectId={projectId}
+              tree={tree}
+              readOnly={readOnly}
+              repoUrl={repoUrl}
+              onRepoUrlChange={setRepoUrl}
+              onRestore={(restored) => {
+                setTree(restored);
+                setOpenTabs((tabs) =>
+                  tabs.filter(
+                    (path) => findNode(restored, path)?.type === "file",
+                  ),
+                );
+                setActivePath((current) =>
+                  current && findNode(restored, current)?.type === "file"
+                    ? current
+                    : null,
+                );
+              }}
+              onNotice={(text) =>
+                setOutputLines((lines) => [...lines, { text, kind: "success" }])
+              }
+            />
+          )}
+          {sidePanel === "secrets" && (
+            <SecretsPanel
+              mode={mode}
+              projectId={projectId}
+              readOnly={readOnly}
+              loggedIn={Boolean(user)}
+              onLoginClick={() => setAuthDialogOpen(true)}
+              onSecretsChange={setEnvSecrets}
+            />
+          )}
+          {sidePanel === "explorer" && (
             <Explorer
               projectName={projectName}
               readOnly={readOnly}
@@ -609,10 +680,15 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
                 />
               )}
             </div>
-            {previewOpen && previewEntry(tree, activePath) && (
+            {previewOpen && previewTarget(tree, activePath) && (
               <PreviewPanel
                 tree={tree}
-                entryPath={previewEntry(tree, activePath) as string}
+                target={
+                  previewTarget(tree, activePath) as NonNullable<
+                    ReturnType<typeof previewTarget>
+                  >
+                }
+                env={readOnly ? {} : envSecrets}
                 onClose={() => setPreviewOpen(false)}
                 onConsole={(level, text) =>
                   setOutputLines((lines) => [

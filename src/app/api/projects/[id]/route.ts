@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import {
+  commitsCollection,
   MAX_TREE_BYTES,
   parseProjectId,
   projectsCollection,
   requireUser,
 } from "@/lib/projects-server";
+import { secretsCollection } from "@/lib/secrets-server";
 import type { TreeNode } from "@/lib/workspace";
 
 type Params = { params: Promise<{ id: string }> };
@@ -46,6 +48,7 @@ export async function GET(request: Request, { params }: Params) {
       openTabs: doc.openTabs,
       activePath: doc.activePath,
       visibility: doc.visibility,
+      repoUrl: doc.repoUrl ?? null,
       isOwner,
       updatedAt: doc.updatedAt,
     },
@@ -114,14 +117,19 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  let body: { name?: unknown; visibility?: unknown };
+  let body: { name?: unknown; visibility?: unknown; repoUrl?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
 
-  const update: { name?: string; visibility?: "private" | "public"; updatedAt: Date } = {
+  const update: {
+    name?: string;
+    visibility?: "private" | "public";
+    repoUrl?: string | null;
+    updatedAt: Date;
+  } = {
     updatedAt: new Date(),
   };
   if (typeof body.name === "string" && body.name.trim()) {
@@ -129,6 +137,12 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   if (body.visibility === "private" || body.visibility === "public") {
     update.visibility = body.visibility;
+  }
+  if (typeof body.repoUrl === "string") {
+    const repoUrl = body.repoUrl.trim().slice(0, 300);
+    update.repoUrl = repoUrl === "" ? null : repoUrl;
+  } else if (body.repoUrl === null) {
+    update.repoUrl = null;
   }
 
   const result = await projects.updateOne(
@@ -159,5 +173,9 @@ export async function DELETE(request: Request, { params }: Params) {
   if (result.deletedCount === 0) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
+  // Snapshots and secrets belong to the project — remove them too.
+  const projectId = (await params).id;
+  await commitsCollection()?.deleteMany({ projectId, ownerId: user.id });
+  await secretsCollection()?.deleteMany({ projectId, ownerId: user.id });
   return NextResponse.json({ ok: true });
 }

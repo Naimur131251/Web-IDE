@@ -11,8 +11,26 @@ export interface ProjectDoc {
   openTabs: string[];
   activePath: string | null;
   visibility: "private" | "public";
+  /** Linked GitHub repo (Phase 9 import / Source Control panel). */
+  repoUrl?: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Local version-history snapshot stored per project (Phase 9). */
+export interface CommitDoc {
+  _id?: ObjectId;
+  projectId: string;
+  ownerId: string;
+  message: string;
+  tree: TreeNode[];
+  fileCount: number;
+  createdAt: Date;
+}
+
+export function commitsCollection() {
+  const db = getDb();
+  return db ? db.collection<CommitDoc>("project_commits") : null;
 }
 
 export const MAX_TREE_BYTES = 1_000_000;
@@ -34,7 +52,8 @@ export function parseProjectId(id: string): ObjectId | null {
 
 export function countFiles(nodes: TreeNode[]): number {
   return nodes.reduce(
-    (sum, node) => sum + (node.type === "file" ? 1 : countFiles(node.children ?? [])),
+    (sum, node) =>
+      sum + (node.type === "file" ? 1 : countFiles(node.children ?? [])),
     0,
   );
 }

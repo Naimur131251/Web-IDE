@@ -37,7 +37,10 @@ const JS_TIMEOUT_MS = 5_000;
  * console.log/error are captured; an infinite loop is killed by timeout.
  * (stdin is not available for JS in the browser.)
  */
-export function runJavaScript(code: string): {
+export function runJavaScript(
+  code: string,
+  env: Record<string, string> = {},
+): {
   promise: Promise<RunOutput>;
   stop: () => void;
 } {
@@ -54,7 +57,10 @@ export function runJavaScript(code: string): {
     console.error = console.warn;
     onmessage = (e) => {
       try {
-        const result = new Function(e.data)();
+        // Env secrets: process.env.KEY and self.__ENV__ (Phase 9).
+        self.__ENV__ = e.data.env;
+        self.process = { env: e.data.env };
+        const result = new Function(e.data.code)();
         if (result && typeof result.then === "function") {
           result.then(
             () => postMessage({ type: "done" }),
@@ -108,7 +114,7 @@ export function runJavaScript(code: string): {
     stderr += `${e.message}\n`;
     finish();
   };
-  worker.postMessage(code);
+  worker.postMessage({ code, env });
 
   return { promise, stop: () => finish() };
 }

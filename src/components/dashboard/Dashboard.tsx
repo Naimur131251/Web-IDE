@@ -51,6 +51,7 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<ProjectSummary | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/config")
@@ -151,7 +152,7 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="min-h-dvh bg-[#141414] text-slate-100">
+    <div className="bg-[#141414] text-slate-100">
       <header className="border-b border-white/10">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <span className="grid size-8 place-items-center rounded-md bg-emerald-500 text-white">
@@ -260,6 +261,23 @@ export default function Dashboard() {
                   : "নিজের project-এর ZIP তুলে editor-এ খোলো।"}
               </p>
             </label>
+          )}
+
+          {user && (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="group rounded-xl border border-dashed border-white/20 p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-500/5"
+            >
+              <FolderGit2
+                size={24}
+                className="text-slate-400 group-hover:text-emerald-400"
+              />
+              <h2 className="mt-3 font-medium">Import from GitHub</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
+                Public repo-র link দিয়ে project হিসেবে নিয়ে আসো।
+              </p>
+            </button>
           )}
 
           {user && (
@@ -433,6 +451,16 @@ export default function Dashboard() {
             onClose={() => setShareTarget(null)}
           />
         </div>
+      )}
+
+      {importOpen && (
+        <ImportGitHubDialog
+          onClose={() => setImportOpen(false)}
+          onImported={(id) => {
+            setImportOpen(false);
+            router.push(`/editor/${id}`);
+          }}
+        />
       )}
 
       {createOpen && (
@@ -670,6 +698,108 @@ function RenameDialog({
             className="rounded-md bg-emerald-500 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-600 disabled:opacity-60"
           >
             Save
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ImportGitHubDialog({
+  onClose,
+  onImported,
+}: {
+  onClose: () => void;
+  onImported: (id: string) => void;
+}) {
+  const [url, setUrl] = useState("");
+  const [branch, setBranch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/import-github", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: url.trim(),
+          branch: branch.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.message ?? "Import হয়নি — আবার চেষ্টা করো।");
+        setLoading(false);
+        return;
+      }
+      onImported(data.project.id);
+    } catch {
+      setError("Import হয়নি — internet check করে আবার চেষ্টা করো।");
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-4">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-md rounded-xl bg-[#252526] p-5 shadow-2xl"
+      >
+        <div className="flex items-center">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <FolderGit2 size={18} /> GitHub থেকে import
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="ml-auto grid size-7 place-items-center rounded text-slate-400 transition hover:bg-white/10 hover:text-white"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <p className="mt-2 text-[13px] leading-relaxed text-slate-400">
+          Public repo-র link দাও। সর্বোচ্চ 200টা text/code file (মোট 1MB) আসবে —
+          binary file, node_modules বাদ যাবে।
+        </p>
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://github.com/owner/repo"
+          required
+          autoFocus
+          className="mt-4 w-full rounded-md border border-white/15 bg-[#2a2a2a] px-3 py-2 text-sm outline-none transition focus:border-emerald-500"
+        />
+        <input
+          value={branch}
+          onChange={(e) => setBranch(e.target.value)}
+          placeholder="Branch (খালি রাখলে default branch)"
+          className="mt-2 w-full rounded-md border border-white/15 bg-[#2a2a2a] px-3 py-2 text-sm outline-none transition focus:border-emerald-500"
+        />
+        {error && (
+          <p className="mt-3 rounded-md bg-red-500/10 px-3 py-2 text-[13px] text-red-400">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md px-3 py-1.5 text-sm text-slate-300 transition hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading || !url.trim()}
+            className="flex items-center gap-2 rounded-md bg-emerald-500 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-600 disabled:opacity-60"
+          >
+            {loading && <Loader2 size={15} className="animate-spin" />}
+            Import
           </button>
         </div>
       </form>

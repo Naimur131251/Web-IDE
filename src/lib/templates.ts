@@ -103,12 +103,13 @@ int main() {
   {
     id: "react",
     name: "React",
-    description: "src/App.jsx সহ React কাঠামো (preview পরে আসবে)",
+    description: "src/App.jsx সহ React — Preview-তে সরাসরি চলবে",
     tree: [
       folderNode("src", [
         fileNode(
           "App.jsx",
           `import { useState } from "react";
+import "./index.css";
 
 export default function App() {
   const [count, setCount] = useState(0);
@@ -119,6 +120,29 @@ export default function App() {
       <button onClick={() => setCount(count + 1)}>+</button>
     </div>
   );
+}
+`,
+        ),
+        fileNode(
+          "index.css",
+          `body {
+  font-family: sans-serif;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+button {
+  font-size: 1.25rem;
+  padding: 0.25rem 1rem;
+  border-radius: 0.5rem;
+  border: none;
+  background: #10b981;
+  color: white;
+  cursor: pointer;
 }
 `,
         ),

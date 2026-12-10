@@ -9,7 +9,8 @@ import {
   Tablet,
   X,
 } from "lucide-react";
-import { buildPreviewHtml } from "@/lib/preview";
+import { buildPreviewHtml, type PreviewTarget } from "@/lib/preview";
+import { buildReactPreviewHtml } from "@/lib/react-preview";
 import type { TreeNode } from "@/lib/workspace";
 
 type Device = "desktop" | "tablet" | "mobile";
@@ -22,14 +23,16 @@ const DEVICE_WIDTH: Record<Device, string> = {
 
 interface PreviewPanelProps {
   tree: TreeNode[];
-  entryPath: string;
+  target: PreviewTarget;
+  env?: Record<string, string>;
   onClose: () => void;
   onConsole: (level: string, text: string) => void;
 }
 
 export default function PreviewPanel({
   tree,
-  entryPath,
+  target,
+  env = {},
   onClose,
   onConsole,
 }: PreviewPanelProps) {
@@ -41,10 +44,34 @@ export default function PreviewPanel({
     onConsoleRef.current = onConsole;
   }, [onConsole]);
 
-  const builtHtml = useMemo(
-    () => buildPreviewHtml(tree, entryPath),
-    [tree, entryPath],
+  const envKey = JSON.stringify(env);
+  const htmlPreview = useMemo(
+    () =>
+      target.kind === "html"
+        ? buildPreviewHtml(
+            tree,
+            target.path,
+            JSON.parse(envKey) as Record<string, string>,
+          )
+        : "",
+    [tree, target, envKey],
   );
+  const [reactHtml, setReactHtml] = useState("");
+  useEffect(() => {
+    if (target.kind !== "react") return;
+    let cancelled = false;
+    void buildReactPreviewHtml(
+      tree,
+      target.path,
+      JSON.parse(envKey) as Record<string, string>,
+    ).then((html) => {
+      if (!cancelled) setReactHtml(html);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tree, target, envKey]);
+  const builtHtml = target.kind === "html" ? htmlPreview : reactHtml;
 
   // Live reload: refresh the preview shortly after edits stop.
   useEffect(() => {
@@ -96,7 +123,8 @@ export default function PreviewPanel({
     <section className="flex w-[45%] min-w-72 shrink-0 flex-col border-l border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#181818]">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-slate-200 px-3 dark:border-white/10">
         <span className="truncate text-[13px] font-medium text-slate-600 dark:text-slate-300">
-          Preview · {entryPath}
+          Preview · {target.kind === "react" ? "React · " : ""}
+          {target.path}
         </span>
         <div className="ml-auto flex items-center gap-0.5">
           {deviceButton("desktop", "Desktop width", <Monitor size={15} />)}
