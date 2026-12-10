@@ -6,11 +6,13 @@ import {
   Code2,
   Eye,
   Globe,
+  Loader2,
   Lock,
   LogIn,
   LogOut,
   Moon,
   Play,
+  Square,
   Sun,
 } from "lucide-react";
 
@@ -22,7 +24,9 @@ interface TopBarProps {
   visibility?: "private" | "public" | null;
   user: { name: string; email: string } | null;
   onToggleTheme: () => void;
+  running: boolean;
   onRun: () => void;
+  onStop: () => void;
   onLoginClick: () => void;
   onLogout: () => void;
 }
@@ -35,7 +39,9 @@ export default function TopBar({
   visibility,
   user,
   onToggleTheme,
+  running,
   onRun,
+  onStop,
   onLoginClick,
   onLogout,
 }: TopBarProps) {
@@ -77,14 +83,27 @@ export default function TopBar({
       )}
 
       <div className="ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onRun}
-          className="flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-600"
-        >
-          <Play size={14} fill="currentColor" />
-          Run
-        </button>
+        {running ? (
+          <button
+            type="button"
+            onClick={onStop}
+            className="flex items-center gap-1.5 rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-600"
+          >
+            <Loader2 size={14} className="animate-spin" />
+            Stop
+            <Square size={11} fill="currentColor" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onRun}
+            title="Run (Ctrl+Enter)"
+            className="flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+          >
+            <Play size={14} fill="currentColor" />
+            Run
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleTheme}

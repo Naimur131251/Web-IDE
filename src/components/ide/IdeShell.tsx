@@ -25,7 +25,8 @@ import TopBar from "./TopBar";
 import ActivityBar from "./ActivityBar";
 import Explorer from "./Explorer";
 import EditorTabs from "./EditorTabs";
-import BottomPanel from "./BottomPanel";
+import BottomPanel, { type OutputLine } from "./BottomPanel";
+import { runnableLanguage, runJavaScript, runRemote } from "@/lib/runner";
 import StatusBar from "./StatusBar";
 import TemplatePicker from "./TemplatePicker";
 import AuthDialog from "./AuthDialog";
@@ -66,7 +67,11 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const [saved, setSaved] = useState(true);
   const [explorerOpen, setExplorerOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [outputLines, setOutputLines] = useState<string[]>([]);
+  const [outputLines, setOutputLines] = useState<OutputLine[]>([]);
+  const [stdin, setStdin] = useState("");
+  const [running, setRunning] = useState(false);
+  const runAbortRef = useRef<AbortController | null>(null);
+  const runStopRef = useRef<(() => void) | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
@@ -158,8 +163,10 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
         if (!project.isOwner) {
           setOutputLines((lines) => [
             ...lines,
-            "👁 এটা public project — read-only, edit করা যাবে না।",
-            "",
+            {
+              text: "👁 এটা public project — read-only, edit করা যাবে না।",
+              kind: "info",
+            },
           ]);
         }
       } catch {
@@ -308,21 +315,112 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     setTemplatePickerOpen(false);
     setOutputLines((lines) => [
       ...lines,
-      `Template applied: ${template.name}`,
-      "",
+      { text: `Template applied: ${template.name}`, kind: "info" },
     ]);
   }, []);
 
-  const handleRun = useCallback(() => {
+  const handleStop = useCallback(() => {
+    runAbortRef.current?.abort();
+    runStopRef.current?.();
+  }, []);
+
+  const handleRun = useCallback(async () => {
     setPanelOpen(true);
-    const target = activePath ?? "কোনো file খোলা নেই";
+    if (running) return;
+    if (!activePath || activeNode?.type !== "file") {
+      setOutputLines((lines) => [
+        ...lines,
+        { text: "আগে একটা file খোলো, তারপর Run দাও।", kind: "info" },
+      ]);
+      return;
+    }
+    const language = runnableLanguage(activePath);
+    if (!language) {
+      const hint = activePath.endsWith(".html")
+        ? "HTML preview আসবে Phase 6-এ।"
+        : "এই file run করা যায় না — JS, Python, C, C++, Java file খোলো।";
+      setOutputLines((lines) => [
+        ...lines,
+        { text: `▶ ${activePath}`, kind: "info" },
+        { text: hint, kind: "info" },
+      ]);
+      return;
+    }
+
+    const code = activeNode.content ?? "";
+    setRunning(true);
     setOutputLines((lines) => [
       ...lines,
-      `▶ ${target}`,
-      "আসল code run আসবে Phase 5-এ — এখন শুধু editor UI তৈরি।",
-      "",
+      { text: `▶ ${activePath}`, kind: "info" },
     ]);
-  }, [activePath]);
+    try {
+      let result;
+      if (language === "javascript") {
+        const run = runJavaScript(code);
+        runStopRef.current = run.stop;
+        result = await run.promise;
+      } else {
+        const controller = new AbortController();
+        runAbortRef.current = controller;
+        result = await runRemote(language, code, stdin, controller.signal);
+      }
+      setOutputLines((lines) => {
+        const next = [...lines];
+        if (result.compileError.trim())
+          next.push({
+            text: result.compileError.replace(/\n$/, ""),
+            kind: "error",
+          });
+        if (result.stdout)
+          next.push({ text: result.stdout.replace(/\n$/, ""), kind: "stdout" });
+        if (result.stderr.trim())
+          next.push({ text: result.stderr.replace(/\n$/, ""), kind: "stderr" });
+        if (
+          !result.stdout &&
+          !result.stderr.trim() &&
+          !result.compileError.trim()
+        )
+          next.push({ text: "(কোনো output নেই)", kind: "info" });
+        next.push({
+          text: `✓ শেষ — ${(result.timeMs / 1000).toFixed(1)}s · ${result.runner}${
+            result.exitCode !== null && result.exitCode !== 0
+              ? ` · exit code ${result.exitCode}`
+              : ""
+          }`,
+          kind:
+            result.exitCode === 0 || result.exitCode === null
+              ? "success"
+              : "error",
+        });
+        return next;
+      });
+    } catch (err) {
+      const aborted = err instanceof Error && err.name === "AbortError";
+      const message =
+        err instanceof Error && err.message === "RUN_TIMEOUT"
+          ? "⏱ Runner 60 second-এ উত্তর দেয়নি — আবার Run দাও।"
+          : aborted
+            ? "■ Run বন্ধ করা হয়েছে।"
+            : "⚠ Runner-এর সাথে যোগাযোগ হয়নি — internet check করে আবার Run দাও।";
+      setOutputLines((lines) => [...lines, { text: message, kind: "error" }]);
+    } finally {
+      setRunning(false);
+      runAbortRef.current = null;
+      runStopRef.current = null;
+    }
+  }, [activePath, activeNode, running, stdin]);
+
+  // Ctrl+Enter runs the active file.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        void handleRun();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleRun]);
 
   if (loadState === "loading") {
     return (
@@ -388,7 +486,9 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           onToggleTheme={() =>
             setTheme((t) => (t === "dark" ? "light" : "dark"))
           }
-          onRun={handleRun}
+          running={running}
+          onRun={() => void handleRun()}
+          onStop={handleStop}
           onLoginClick={() => setAuthDialogOpen(true)}
           onLogout={async () => {
             await signOut();
@@ -396,8 +496,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
             else
               setOutputLines((lines) => [
                 ...lines,
-                "Logout হয়েছে — guest mode।",
-                "",
+                { text: "Logout হয়েছে — guest mode।", kind: "info" },
               ]);
           }}
         />
@@ -450,6 +549,9 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
             {panelOpen && (
               <BottomPanel
                 outputLines={outputLines}
+                stdin={stdin}
+                running={running}
+                onStdinChange={setStdin}
                 onClearOutput={() => setOutputLines([])}
                 onClose={() => setPanelOpen(false)}
               />
