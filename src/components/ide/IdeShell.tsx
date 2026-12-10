@@ -27,6 +27,8 @@ import Explorer from "./Explorer";
 import EditorTabs from "./EditorTabs";
 import BottomPanel, { type OutputLine } from "./BottomPanel";
 import { runnableLanguage, runJavaScript, runRemote } from "@/lib/runner";
+import { previewEntry } from "@/lib/preview";
+import PreviewPanel from "./PreviewPanel";
 import StatusBar from "./StatusBar";
 import TemplatePicker from "./TemplatePicker";
 import AuthDialog from "./AuthDialog";
@@ -74,6 +76,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const runStopRef = useRef<(() => void) | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [dbConfigured, setDbConfigured] = useState(false);
 
@@ -336,9 +339,16 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     }
     const language = runnableLanguage(activePath);
     if (!language) {
-      const hint = activePath.endsWith(".html")
-        ? "HTML preview আসবে Phase 6-এ।"
-        : "এই file run করা যায় না — JS, Python, C, C++, Java file খোলো।";
+      if (/\.html?$/i.test(activePath)) {
+        setPreviewOpen(true);
+        setOutputLines((lines) => [
+          ...lines,
+          { text: `▶ ${activePath} — preview খুলেছে পাশে।`, kind: "info" },
+        ]);
+        return;
+      }
+      const hint =
+        "এই file run করা যায় না — JS, Python, C, C++, Java file খোলো।";
       setOutputLines((lines) => [
         ...lines,
         { text: `▶ ${activePath}`, kind: "info" },
@@ -486,6 +496,18 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           onToggleTheme={() =>
             setTheme((t) => (t === "dark" ? "light" : "dark"))
           }
+          previewOpen={previewOpen}
+          onTogglePreview={() => {
+            if (!previewOpen && !previewEntry(tree, activePath)) {
+              setPanelOpen(true);
+              setOutputLines((lines) => [
+                ...lines,
+                { text: "Preview-এর জন্য একটা HTML file লাগবে।", kind: "info" },
+              ]);
+              return;
+            }
+            setPreviewOpen((open) => !open);
+          }}
           running={running}
           onRun={() => void handleRun()}
           onStop={handleStop}
@@ -521,39 +543,62 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
             />
           )}
 
-          <main className="flex min-w-0 flex-1 flex-col">
-            <EditorTabs
-              openTabs={openTabs}
-              activePath={activePath}
-              dirtyPaths={dirtyPaths}
-              onSelect={setActivePath}
-              onClose={closeTab}
-            />
-            <div className="min-h-0 flex-1">
-              {activePath && activeNode?.type === "file" ? (
-                <CodeEditor
-                  readOnly={readOnly}
-                  path={activePath}
-                  content={activeNode.content ?? ""}
-                  theme={theme}
-                  onChange={updateContent}
-                  onCursorChange={(line, column) => setCursor({ line, column })}
+          <main className="flex min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <EditorTabs
+                openTabs={openTabs}
+                activePath={activePath}
+                dirtyPaths={dirtyPaths}
+                onSelect={setActivePath}
+                onClose={closeTab}
+              />
+              <div className="min-h-0 flex-1">
+                {activePath && activeNode?.type === "file" ? (
+                  <CodeEditor
+                    readOnly={readOnly}
+                    path={activePath}
+                    content={activeNode.content ?? ""}
+                    theme={theme}
+                    onChange={updateContent}
+                    onCursorChange={(line, column) =>
+                      setCursor({ line, column })
+                    }
+                  />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-400 dark:text-slate-500">
+                    <FileCode2 size={48} strokeWidth={1.2} />
+                    <p className="text-sm">বাম পাশ থেকে একটা file খোলো</p>
+                  </div>
+                )}
+              </div>
+              {panelOpen && (
+                <BottomPanel
+                  outputLines={outputLines}
+                  stdin={stdin}
+                  running={running}
+                  onStdinChange={setStdin}
+                  onClearOutput={() => setOutputLines([])}
+                  onClose={() => setPanelOpen(false)}
                 />
-              ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-400 dark:text-slate-500">
-                  <FileCode2 size={48} strokeWidth={1.2} />
-                  <p className="text-sm">বাম পাশ থেকে একটা file খোলো</p>
-                </div>
               )}
             </div>
-            {panelOpen && (
-              <BottomPanel
-                outputLines={outputLines}
-                stdin={stdin}
-                running={running}
-                onStdinChange={setStdin}
-                onClearOutput={() => setOutputLines([])}
-                onClose={() => setPanelOpen(false)}
+            {previewOpen && previewEntry(tree, activePath) && (
+              <PreviewPanel
+                tree={tree}
+                entryPath={previewEntry(tree, activePath) as string}
+                onClose={() => setPreviewOpen(false)}
+                onConsole={(level, text) =>
+                  setOutputLines((lines) => [
+                    ...lines.slice(-199),
+                    {
+                      text: `[preview] ${text}`,
+                      kind:
+                        level === "error" || level === "warn"
+                          ? "stderr"
+                          : "stdout",
+                    },
+                  ])
+                }
               />
             )}
           </main>

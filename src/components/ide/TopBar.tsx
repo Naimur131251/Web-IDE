@@ -14,6 +14,7 @@ import {
   Play,
   Square,
   Sun,
+  MonitorPlay,
 } from "lucide-react";
 
 interface TopBarProps {
@@ -24,6 +25,8 @@ interface TopBarProps {
   visibility?: "private" | "public" | null;
   user: { name: string; email: string } | null;
   onToggleTheme: () => void;
+  previewOpen: boolean;
+  onTogglePreview: () => void;
   running: boolean;
   onRun: () => void;
   onStop: () => void;
@@ -39,6 +42,8 @@ export default function TopBar({
   visibility,
   user,
   onToggleTheme,
+  previewOpen,
+  onTogglePreview,
   running,
   onRun,
   onStop,
@@ -83,6 +88,18 @@ export default function TopBar({
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onTogglePreview}
+          title="Web preview"
+          className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition ${
+            previewOpen
+              ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              : "border-slate-300 text-slate-600 hover:bg-slate-200 dark:border-white/15 dark:text-slate-300 dark:hover:bg-white/10"
+          }`}
+        >
+          <MonitorPlay size={14} /> Preview
+        </button>
         {running ? (
           <button
             type="button"
