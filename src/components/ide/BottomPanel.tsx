@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Loader2, Trash2, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import type { TreeNode } from "@/lib/workspace";
+
+const TerminalView = dynamic(() => import("./TerminalView"), { ssr: false });
 
 type PanelTab = "output" | "input" | "problems" | "terminal";
 
@@ -11,6 +15,9 @@ export interface OutputLine {
 }
 
 interface BottomPanelProps {
+  tree: TreeNode[];
+  user: { name: string } | null;
+  onLoginClick: () => void;
   outputLines: OutputLine[];
   stdin: string;
   running: boolean;
@@ -28,6 +35,9 @@ const LINE_CLASS: Record<OutputLine["kind"], string> = {
 };
 
 export default function BottomPanel({
+  tree,
+  user,
+  onLoginClick,
   outputLines,
   stdin,
   running,
@@ -51,7 +61,11 @@ export default function BottomPanel({
     }`;
 
   return (
-    <section className="flex h-52 shrink-0 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#181818]">
+    <section
+      className={`flex shrink-0 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#181818] ${
+        tab === "terminal" ? "h-72" : "h-52"
+      }`}
+    >
       <div className="flex items-center gap-4 px-4">
         <button
           type="button"
@@ -109,7 +123,11 @@ export default function BottomPanel({
         </div>
       </div>
 
-      {tab === "input" ? (
+      {tab === "terminal" ? (
+        <div className="min-h-0 flex-1 bg-[#181818]">
+          <TerminalView tree={tree} user={user} onLoginClick={onLoginClick} />
+        </div>
+      ) : tab === "input" ? (
         <div className="flex flex-1 flex-col px-4 pb-3">
           <p className="pb-1.5 text-[12px] text-slate-400 dark:text-slate-500">
             Program input (stdin) — Python-এর <code>input()</code>, C++-এর{" "}
@@ -147,11 +165,6 @@ export default function BottomPanel({
           {tab === "problems" && (
             <p className="text-slate-400 dark:text-slate-500">
               No problems detected.
-            </p>
-          )}
-          {tab === "terminal" && (
-            <p className="text-slate-400 dark:text-slate-500">
-              আসল terminal আসবে Phase 8-এ (xterm.js + Docker)।
             </p>
           )}
         </div>

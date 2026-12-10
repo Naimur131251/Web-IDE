@@ -597,6 +597,9 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               </div>
               {panelOpen && (
                 <BottomPanel
+                  tree={tree}
+                  user={user ? { name: user.name } : null}
+                  onLoginClick={() => setAuthDialogOpen(true)}
                   outputLines={outputLines}
                   stdin={stdin}
                   running={running}
