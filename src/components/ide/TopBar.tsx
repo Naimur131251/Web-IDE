@@ -1,7 +1,7 @@
 "use client";
 
 import { Code2, Moon, Play, Sun } from "lucide-react";
-import { PROJECT_NAME } from "@/lib/files";
+import { PROJECT_NAME } from "@/lib/workspace";
 
 interface TopBarProps {
   theme: "dark" | "light";

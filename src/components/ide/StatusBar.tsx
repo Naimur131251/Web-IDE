@@ -1,13 +1,14 @@
 "use client";
 
-import { CircleCheck, GitBranch, PanelBottom } from "lucide-react";
-import { languageLabel } from "@/lib/files";
+import { Check, CircleCheck, GitBranch, PanelBottom } from "lucide-react";
+import { languageLabel } from "@/lib/workspace";
 
 interface StatusBarProps {
   language: string | null;
   line: number;
   column: number;
   panelOpen: boolean;
+  saved: boolean;
   onTogglePanel: () => void;
 }
 
@@ -16,6 +17,7 @@ export default function StatusBar({
   line,
   column,
   panelOpen,
+  saved,
   onTogglePanel,
 }: StatusBarProps) {
   return (
@@ -26,6 +28,15 @@ export default function StatusBar({
       </span>
       <span className="hidden items-center gap-1 sm:flex">
         <CircleCheck size={13} />0 problems
+      </span>
+      <span className="flex items-center gap-1">
+        {saved ? (
+          <>
+            <Check size={13} /> Saved
+          </>
+        ) : (
+          "Unsaved changes…"
+        )}
       </span>
       <div className="ml-auto flex items-center gap-4">
         <span>

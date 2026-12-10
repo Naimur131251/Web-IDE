@@ -1,15 +1,29 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { FileCode2 } from "lucide-react";
-import { INITIAL_FILES, type IdeFile } from "@/lib/files";
+import {
+  collectFilePaths,
+  createNode,
+  deleteNode,
+  findNode,
+  INITIAL_TREE,
+  languageFromName,
+  remapPaths,
+  renameNode,
+  updateFileContent,
+  type NodeType,
+  type TreeNode,
+} from "@/lib/workspace";
+import type { ProjectTemplate } from "@/lib/templates";
 import TopBar from "./TopBar";
 import ActivityBar from "./ActivityBar";
 import Explorer from "./Explorer";
 import EditorTabs from "./EditorTabs";
 import BottomPanel from "./BottomPanel";
 import StatusBar from "./StatusBar";
+import TemplatePicker from "./TemplatePicker";
 
 // Monaco needs the browser (window), so never render it on the server.
 const CodeEditor = dynamic(() => import("./CodeEditor"), {
@@ -21,67 +35,204 @@ const CodeEditor = dynamic(() => import("./CodeEditor"), {
   ),
 });
 
+const STORAGE_KEY = "web-ide-workspace-v1";
+
+interface SavedWorkspace {
+  tree: TreeNode[];
+  openTabs: string[];
+  activePath: string | null;
+}
+
 export default function IdeShell() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [files, setFiles] = useState<IdeFile[]>(INITIAL_FILES);
+  const [tree, setTree] = useState<TreeNode[]>(INITIAL_TREE);
   const [openTabs, setOpenTabs] = useState<string[]>([
     "script.js",
     "index.html",
   ]);
-  const [activeFileName, setActiveFileName] = useState<string | null>(
-    "script.js",
-  );
+  const [activePath, setActivePath] = useState<string | null>("script.js");
+  const [dirtyPaths, setDirtyPaths] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState(true);
   const [explorerOpen, setExplorerOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [outputLines, setOutputLines] = useState<string[]>([]);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const loadedRef = useRef(false);
 
-  const activeFile = useMemo(
-    () => files.find((f) => f.name === activeFileName) ?? null,
-    [files, activeFileName],
+  // Restore the workspace saved in this browser (Phase 3 moves this to MongoDB).
+  // This must run after mount: localStorage does not exist during SSR, and
+  // reading it in the first client render would cause a hydration mismatch.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const data = JSON.parse(raw) as SavedWorkspace;
+        if (Array.isArray(data.tree)) {
+          setTree(data.tree);
+          const tabs = (data.openTabs ?? []).filter(
+            (p) => findNode(data.tree, p)?.type === "file",
+          );
+          setOpenTabs(tabs);
+          setActivePath(
+            data.activePath && tabs.includes(data.activePath)
+              ? data.activePath
+              : (tabs[tabs.length - 1] ?? null),
+          );
+        }
+      }
+    } catch {
+      // Corrupted storage: fall back to the sample project.
+    }
+    loadedRef.current = true;
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  // Auto-save to localStorage shortly after any change.
+  useEffect(() => {
+    if (!loadedRef.current) return;
+    setSaved(false);
+    const timer = setTimeout(() => {
+      try {
+        const data: SavedWorkspace = { tree, openTabs, activePath };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        setDirtyPaths(new Set());
+        setSaved(true);
+      } catch {
+        // Storage full/blocked: keep the dirty markers.
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [tree, openTabs, activePath]);
+
+  // Ctrl+S saves immediately.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        try {
+          const data: SavedWorkspace = { tree, openTabs, activePath };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          setDirtyPaths(new Set());
+          setSaved(true);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [tree, openTabs, activePath]);
+
+  const activeNode = useMemo(
+    () => (activePath ? findNode(tree, activePath) : null),
+    [tree, activePath],
   );
 
-  const openFile = useCallback((name: string) => {
-    setOpenTabs((tabs) => (tabs.includes(name) ? tabs : [...tabs, name]));
-    setActiveFileName(name);
+  const openFile = useCallback((path: string) => {
+    setOpenTabs((tabs) => (tabs.includes(path) ? tabs : [...tabs, path]));
+    setActivePath(path);
   }, []);
 
   const closeTab = useCallback(
-    (name: string) => {
+    (path: string) => {
       setOpenTabs((tabs) => {
-        const next = tabs.filter((t) => t !== name);
-        if (activeFileName === name) {
-          setActiveFileName(next[next.length - 1] ?? null);
-        }
+        const next = tabs.filter((t) => t !== path);
+        if (activePath === path) setActivePath(next[next.length - 1] ?? null);
         return next;
       });
     },
-    [activeFileName],
+    [activePath],
   );
 
-  const updateContent = useCallback((name: string, content: string) => {
-    setFiles((prev) =>
-      prev.map((f) => (f.name === name ? { ...f, content } : f)),
-    );
+  const updateContent = useCallback((path: string, content: string) => {
+    setTree((prev) => updateFileContent(prev, path, content));
+    setDirtyPaths((prev) => new Set(prev).add(path));
+  }, []);
+
+  const handleCreate = useCallback(
+    (parentPath: string, name: string, type: NodeType): string | null => {
+      const result = createNode(tree, parentPath, name, type);
+      if ("error" in result) return result.error;
+      setTree(result.tree);
+      if (type === "file") openFile(result.path);
+      return null;
+    },
+    [tree, openFile],
+  );
+
+  const handleRename = useCallback(
+    (path: string, newName: string): string | null => {
+      const result = renameNode(tree, path, newName);
+      if ("error" in result) return result.error;
+      setTree(result.tree);
+      setOpenTabs((tabs) => remapPaths(tabs, path, result.path));
+      setActivePath((current) =>
+        current
+          ? (remapPaths([current], path, result.path)[0] ?? current)
+          : current,
+      );
+      setDirtyPaths(
+        (prev) => new Set(remapPaths([...prev], path, result.path)),
+      );
+      return null;
+    },
+    [tree],
+  );
+
+  const handleDelete = useCallback(
+    (path: string) => {
+      const node = findNode(tree, path);
+      const removedFiles = node ? collectFilePaths(node, path) : [path];
+      setTree((prev) => deleteNode(prev, path));
+      setOpenTabs((tabs) => {
+        const next = tabs.filter((t) => !removedFiles.includes(t));
+        if (activePath && removedFiles.includes(activePath)) {
+          setActivePath(next[next.length - 1] ?? null);
+        }
+        return next;
+      });
+      setDirtyPaths((prev) => {
+        const next = new Set(prev);
+        for (const p of removedFiles) next.delete(p);
+        return next;
+      });
+    },
+    [tree, activePath],
+  );
+
+  const handlePickTemplate = useCallback((template: ProjectTemplate) => {
+    // Deep-copy so later edits never mutate the template definition.
+    setTree(JSON.parse(JSON.stringify(template.tree)) as TreeNode[]);
+    setOpenTabs([template.openFile]);
+    setActivePath(template.openFile);
+    setDirtyPaths(new Set());
+    setTemplatePickerOpen(false);
+    setOutputLines((lines) => [
+      ...lines,
+      `Template applied: ${template.name}`,
+      "",
+    ]);
   }, []);
 
   const handleRun = useCallback(() => {
     setPanelOpen(true);
-    const target = activeFileName ?? "কোনো file খোলা নেই";
+    const target = activePath ?? "কোনো file খোলা নেই";
     setOutputLines((lines) => [
       ...lines,
       `▶ ${target}`,
       "আসল code run আসবে Phase 5-এ — এখন শুধু editor UI তৈরি।",
       "",
     ]);
-  }, [activeFileName]);
+  }, [activePath]);
 
   return (
     <div className={theme === "dark" ? "dark" : ""}>
       <div className="flex h-dvh flex-col bg-white text-slate-800 dark:bg-[#1e1e1e] dark:text-slate-100">
         <TopBar
           theme={theme}
-          activeFileName={activeFileName}
+          activeFileName={activePath}
           onToggleTheme={() =>
             setTheme((t) => (t === "dark" ? "light" : "dark"))
           }
@@ -95,23 +246,30 @@ export default function IdeShell() {
           />
           {explorerOpen && (
             <Explorer
-              files={files}
-              activeFileName={activeFileName}
+              tree={tree}
+              activePath={activePath}
+              dirtyPaths={dirtyPaths}
               onOpenFile={openFile}
+              onCreate={handleCreate}
+              onRename={handleRename}
+              onDelete={handleDelete}
+              onNewFromTemplate={() => setTemplatePickerOpen(true)}
             />
           )}
 
           <main className="flex min-w-0 flex-1 flex-col">
             <EditorTabs
               openTabs={openTabs}
-              activeFileName={activeFileName}
-              onSelect={setActiveFileName}
+              activePath={activePath}
+              dirtyPaths={dirtyPaths}
+              onSelect={setActivePath}
               onClose={closeTab}
             />
             <div className="min-h-0 flex-1">
-              {activeFile ? (
+              {activePath && activeNode?.type === "file" ? (
                 <CodeEditor
-                  file={activeFile}
+                  path={activePath}
+                  content={activeNode.content ?? ""}
                   theme={theme}
                   onChange={updateContent}
                   onCursorChange={(line, column) => setCursor({ line, column })}
@@ -134,13 +292,21 @@ export default function IdeShell() {
         </div>
 
         <StatusBar
-          language={activeFile?.language ?? null}
+          language={activePath ? languageFromName(activePath) : null}
           line={cursor.line}
           column={cursor.column}
           panelOpen={panelOpen}
+          saved={saved}
           onTogglePanel={() => setPanelOpen((open) => !open)}
         />
       </div>
+
+      {templatePickerOpen && (
+        <TemplatePicker
+          onPick={handlePickTemplate}
+          onClose={() => setTemplatePickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

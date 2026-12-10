@@ -2,7 +2,7 @@
 
 import * as monaco from "monaco-editor";
 import Editor, { loader } from "@monaco-editor/react";
-import type { IdeFile } from "@/lib/files";
+import { languageFromName } from "@/lib/workspace";
 
 // Use the locally installed Monaco instead of the CDN,
 // so the editor also works without internet after install.
@@ -53,14 +53,16 @@ if (typeof window !== "undefined") {
 }
 
 interface CodeEditorProps {
-  file: IdeFile;
+  path: string;
+  content: string;
   theme: "dark" | "light";
-  onChange: (name: string, content: string) => void;
+  onChange: (path: string, content: string) => void;
   onCursorChange: (line: number, column: number) => void;
 }
 
 export default function CodeEditor({
-  file,
+  path,
+  content,
   theme,
   onChange,
   onCursorChange,
@@ -68,11 +70,11 @@ export default function CodeEditor({
   return (
     <Editor
       height="100%"
-      path={file.name}
-      language={file.language}
-      value={file.content}
+      path={path}
+      language={languageFromName(path)}
+      value={content}
       theme={theme === "dark" ? "vs-dark" : "light"}
-      onChange={(value) => onChange(file.name, value ?? "")}
+      onChange={(value) => onChange(path, value ?? "")}
       onMount={(editor) => {
         editor.onDidChangeCursorPosition((e) => {
           onCursorChange(e.position.lineNumber, e.position.column);
