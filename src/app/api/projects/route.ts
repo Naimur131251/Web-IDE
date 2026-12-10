@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   countFiles,
   MAX_PROJECTS_PER_USER,
+  MAX_TREE_BYTES,
   projectsCollection,
   requireUser,
   type ProjectDoc,
@@ -47,7 +48,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
-  let body: { name?: unknown; templateId?: unknown };
+  let body: {
+    name?: unknown;
+    templateId?: unknown;
+    tree?: unknown;
+    openTabs?: unknown;
+    activePath?: unknown;
+  };
   try {
     body = await request.json();
   } catch {
@@ -60,6 +67,15 @@ export async function POST(request: Request) {
   }
   const template = TEMPLATES.find((t) => t.id === body.templateId) ?? TEMPLATES[0];
 
+  // ZIP import sends a ready-made tree instead of a template.
+  const importedTree = Array.isArray(body.tree) ? body.tree : null;
+  if (importedTree && JSON.stringify(importedTree).length > MAX_TREE_BYTES) {
+    return NextResponse.json({ error: "PROJECT_TOO_LARGE" }, { status: 413 });
+  }
+  const importedTabs = Array.isArray(body.openTabs)
+    ? body.openTabs.filter((t): t is string => typeof t === "string")
+    : [];
+
   const existing = await projects.countDocuments({ userId: user.id });
   if (existing >= MAX_PROJECTS_PER_USER) {
     return NextResponse.json({ error: "PROJECT_LIMIT" }, { status: 403 });
@@ -70,9 +86,13 @@ export async function POST(request: Request) {
     userId: user.id,
     name,
     // Deep-copy so edits never mutate the template definition.
-    tree: JSON.parse(JSON.stringify(template.tree)),
-    openTabs: [template.openFile],
-    activePath: template.openFile,
+    tree: importedTree ?? JSON.parse(JSON.stringify(template.tree)),
+    openTabs: importedTree ? importedTabs : [template.openFile],
+    activePath: importedTree
+      ? typeof body.activePath === "string"
+        ? body.activePath
+        : (importedTabs[0] ?? null)
+      : template.openFile,
     visibility: "private",
     createdAt: now,
     updatedAt: now,

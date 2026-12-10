@@ -4,7 +4,9 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Code2,
+  Download,
   Eye,
+  GitFork,
   Globe,
   Loader2,
   Lock,
@@ -12,6 +14,7 @@ import {
   LogOut,
   Moon,
   Play,
+  Share2,
   Square,
   Sun,
   MonitorPlay,
@@ -25,6 +28,9 @@ interface TopBarProps {
   visibility?: "private" | "public" | null;
   user: { name: string; email: string } | null;
   onToggleTheme: () => void;
+  onShare?: () => void;
+  onDownloadZip: () => void;
+  onFork?: () => void;
   previewOpen: boolean;
   onTogglePreview: () => void;
   running: boolean;
@@ -42,6 +48,9 @@ export default function TopBar({
   visibility,
   user,
   onToggleTheme,
+  onShare,
+  onDownloadZip,
+  onFork,
   previewOpen,
   onTogglePreview,
   running,
@@ -88,6 +97,35 @@ export default function TopBar({
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        {onFork && (
+          <button
+            type="button"
+            onClick={onFork}
+            title="Fork this project"
+            className="flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+          >
+            <GitFork size={14} /> Fork
+          </button>
+        )}
+        {onShare && (
+          <button
+            type="button"
+            onClick={onShare}
+            title="Share link"
+            className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+          >
+            <Share2 size={16} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onDownloadZip}
+          title="Download as ZIP"
+          aria-label="Download as ZIP"
+          className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+        >
+          <Download size={16} />
+        </button>
         <button
           type="button"
           onClick={onTogglePreview}

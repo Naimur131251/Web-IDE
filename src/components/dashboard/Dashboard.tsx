@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Code2,
+  Download,
   FolderGit2,
+  GitFork,
   Globe,
   Loader2,
   Lock,
@@ -14,12 +16,16 @@ import {
   Pencil,
   Plus,
   Search,
+  Share2,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 import { TEMPLATES } from "@/lib/templates";
 import AuthDialog from "@/components/ide/AuthDialog";
+import ShareDialog from "@/components/ide/ShareDialog";
+import { downloadProjectZip, readZipFile } from "@/lib/zip";
 
 interface ProjectSummary {
   id: string;
@@ -43,6 +49,8 @@ export default function Dashboard() {
   const [renameTarget, setRenameTarget] = useState<ProjectSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shareTarget, setShareTarget] = useState<ProjectSummary | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     fetch("/api/config")
@@ -82,6 +90,60 @@ export default function Dashboard() {
       body: JSON.stringify({ visibility }),
     });
     if (!res.ok) void loadProjects();
+  };
+
+  const forkProject = async (project: ProjectSummary) => {
+    const res = await fetch(`/api/projects/${project.id}/fork`, {
+      method: "POST",
+    });
+    if (res.ok) {
+      const data = await res.json();
+      router.push(`/editor/${data.project.id}`);
+    } else {
+      setError("Fork হয়নি।");
+    }
+  };
+
+  const downloadZip = async (project: ProjectSummary) => {
+    const res = await fetch(`/api/projects/${project.id}`);
+    if (!res.ok) {
+      setError("ZIP download হয়নি।");
+      return;
+    }
+    const data = await res.json();
+    downloadProjectZip(project.name, data.project.tree);
+  };
+
+  const uploadZip = async (file: File) => {
+    setUploading(true);
+    setError(null);
+    try {
+      const imported = await readZipFile(file);
+      const name =
+        file.name.replace(/\.zip$/i, "").slice(0, 80) || "uploaded-project";
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          tree: imported.tree,
+          openTabs: imported.firstFile ? [imported.firstFile] : [],
+          activePath: imported.firstFile,
+        }),
+      });
+      if (!res.ok) throw new Error("create failed");
+      const data = await res.json();
+      router.push(`/editor/${data.project.id}`);
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message === "ZIP_TOO_LARGE"
+          ? "ZIP-টা বড় — text file মোট 1MB-এর মধ্যে রাখো।"
+          : err instanceof Error && err.message === "ZIP_EMPTY"
+            ? "ZIP-এ কোনো text/code file পাওয়া যায়নি।"
+            : "ZIP upload হয়নি — ঠিকঠাক .zip file দাও।";
+      setError(message);
+      setUploading(false);
+    }
   };
 
   const visibleProjects = (projects ?? []).filter((p) =>
@@ -169,6 +231,36 @@ export default function Dashboard() {
               Login ছাড়া editor — code এই browser-এ save থাকে।
             </p>
           </Link>
+
+          {user && (
+            <label className="group cursor-pointer rounded-xl border border-dashed border-white/20 p-5 transition hover:border-emerald-500 hover:bg-emerald-500/5">
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                className="hidden"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadZip(file);
+                  e.target.value = "";
+                }}
+              />
+              {uploading ? (
+                <Loader2 size={24} className="animate-spin text-emerald-400" />
+              ) : (
+                <Upload
+                  size={24}
+                  className="text-slate-400 group-hover:text-emerald-400"
+                />
+              )}
+              <h2 className="mt-3 font-medium">Upload ZIP</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
+                {uploading
+                  ? "Upload হচ্ছে…"
+                  : "নিজের project-এর ZIP তুলে editor-এ খোলো।"}
+              </p>
+            </label>
+          )}
 
           {user && (
             <button
@@ -264,6 +356,21 @@ export default function Dashboard() {
                       </Link>
                       <div className="ml-auto flex items-center gap-0.5">
                         <CardAction
+                          label="Share"
+                          onClick={() => setShareTarget(project)}
+                          icon={<Share2 size={15} />}
+                        />
+                        <CardAction
+                          label="Fork"
+                          onClick={() => void forkProject(project)}
+                          icon={<GitFork size={15} />}
+                        />
+                        <CardAction
+                          label="Download ZIP"
+                          onClick={() => void downloadZip(project)}
+                          icon={<Download size={15} />}
+                        />
+                        <CardAction
                           label={
                             project.visibility === "public"
                               ? "Make private"
@@ -304,6 +411,26 @@ export default function Dashboard() {
             dbConfigured={Boolean(dbConfigured)}
             onClose={() => setAuthDialogOpen(false)}
             onSuccess={() => setAuthDialogOpen(false)}
+          />
+        </div>
+      )}
+
+      {shareTarget && (
+        <div className="dark">
+          <ShareDialog
+            projectId={shareTarget.id}
+            projectName={shareTarget.name}
+            visibility={shareTarget.visibility}
+            onVisibilityChange={(visibility) => {
+              setShareTarget({ ...shareTarget, visibility });
+              setProjects(
+                (prev) =>
+                  prev?.map((p) =>
+                    p.id === shareTarget.id ? { ...p, visibility } : p,
+                  ) ?? prev,
+              );
+            }}
+            onClose={() => setShareTarget(null)}
           />
         </div>
       )}

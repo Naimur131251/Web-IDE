@@ -29,6 +29,8 @@ import BottomPanel, { type OutputLine } from "./BottomPanel";
 import { runnableLanguage, runJavaScript, runRemote } from "@/lib/runner";
 import { previewEntry } from "@/lib/preview";
 import PreviewPanel from "./PreviewPanel";
+import ShareDialog from "./ShareDialog";
+import { downloadProjectZip } from "@/lib/zip";
 import StatusBar from "./StatusBar";
 import TemplatePicker from "./TemplatePicker";
 import AuthDialog from "./AuthDialog";
@@ -77,6 +79,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [dbConfigured, setDbConfigured] = useState(false);
 
@@ -496,6 +499,27 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           onToggleTheme={() =>
             setTheme((t) => (t === "dark" ? "light" : "dark"))
           }
+          onShare={
+            mode === "cloud" && !readOnly ? () => setShareOpen(true) : undefined
+          }
+          onDownloadZip={() => downloadProjectZip(projectName, tree)}
+          onFork={
+            mode === "cloud" && readOnly
+              ? async () => {
+                  if (!user) {
+                    setAuthDialogOpen(true);
+                    return;
+                  }
+                  const res = await fetch(`/api/projects/${projectId}/fork`, {
+                    method: "POST",
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    router.push(`/editor/${data.project.id}`);
+                  }
+                }
+              : undefined
+          }
           previewOpen={previewOpen}
           onTogglePreview={() => {
             if (!previewOpen && !previewEntry(tree, activePath)) {
@@ -619,6 +643,15 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           dbConfigured={dbConfigured}
           onClose={() => setAuthDialogOpen(false)}
           onSuccess={() => setAuthDialogOpen(false)}
+        />
+      )}
+      {shareOpen && mode === "cloud" && projectId && visibility && (
+        <ShareDialog
+          projectId={projectId}
+          projectName={projectName}
+          visibility={visibility}
+          onVisibilityChange={setVisibility}
+          onClose={() => setShareOpen(false)}
         />
       )}
       {templatePickerOpen && !readOnly && (

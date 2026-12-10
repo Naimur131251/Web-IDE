@@ -13,6 +13,9 @@ import { NextResponse } from "next/server";
  * (Piston's own public API is no longer free for individual projects.)
  */
 
+// Wandbox can be slow; allow the function up to 60s (Vercel Hobby max).
+export const maxDuration = 60;
+
 type Language = "python" | "cpp" | "c" | "java" | "javascript";
 
 const WANDBOX_COMPILERS: Record<Exclude<Language, "javascript">, string> = {
