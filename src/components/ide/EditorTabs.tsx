@@ -30,9 +30,7 @@ export default function EditorTabs({
       {openTabs.map((path) => {
         const active = path === activePath;
         const name = path.split("/").pop() ?? path;
-        const parent = path.includes("/")
-          ? path.slice(0, path.lastIndexOf("/"))
-          : "";
+        const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
         const dirty = dirtyPaths.has(path);
         return (
           <div
@@ -44,9 +42,7 @@ export default function EditorTabs({
                 : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
             }`}
           >
-            {active && (
-              <span className="absolute inset-x-0 top-0 h-0.5 bg-emerald-500" />
-            )}
+            {active && <span className="absolute inset-x-0 top-0 h-0.5 bg-emerald-500" />}
             <button
               type="button"
               onClick={() => onSelect(path)}
@@ -55,9 +51,7 @@ export default function EditorTabs({
               <FileCode2 size={14} style={{ color: fileColor(name) }} />
               {name}
               {parent && (nameCounts.get(name) ?? 0) > 1 && (
-                <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                  {parent}
-                </span>
+                <span className="text-[11px] text-slate-400 dark:text-slate-500">{parent}</span>
               )}
             </button>
             {dirty ? (

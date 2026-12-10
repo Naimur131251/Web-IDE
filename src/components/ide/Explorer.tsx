@@ -14,12 +14,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import {
-  fileColor,
-  isValidName,
-  type NodeType,
-  type TreeNode,
-} from "@/lib/workspace";
+import { fileColor, isValidName, type NodeType, type TreeNode } from "@/lib/workspace";
 
 interface ExplorerProps {
   projectName: string;
@@ -56,10 +51,7 @@ export default function Explorer({
   const [selectedPath, setSelectedPath] = useState<string>("");
   const [creating, setCreating] = useState<Creating | null>(null);
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{
-    path: string;
-    node: TreeNode;
-  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ path: string; node: TreeNode } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const toggleFolder = (path: string) => {
@@ -97,14 +89,11 @@ export default function Explorer({
     setError(null);
     setCreating(null);
     // Expand folders along the created path
-    const full = creating.parentPath
-      ? `${creating.parentPath}/${trimmed}`
-      : trimmed;
+    const full = creating.parentPath ? `${creating.parentPath}/${trimmed}` : trimmed;
     const parts = full.split("/");
     setExpanded((prev) => {
       const next = new Set(prev);
-      for (let i = 1; i < parts.length; i++)
-        next.add(parts.slice(0, i).join("/"));
+      for (let i = 1; i < parts.length; i++) next.add(parts.slice(0, i).join("/"));
       return next;
     });
     return true;
@@ -133,11 +122,7 @@ export default function Explorer({
   const headerButton =
     "grid size-6 place-items-center rounded text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-white";
 
-  const renderNodes = (
-    nodes: TreeNode[],
-    parentPath: string,
-    depth: number,
-  ): React.ReactNode => (
+  const renderNodes = (nodes: TreeNode[], parentPath: string, depth: number): React.ReactNode => (
     <>
       {nodes.map((node) => {
         const path = parentPath ? `${parentPath}/${node.name}` : node.name;
@@ -150,7 +135,7 @@ export default function Explorer({
         return (
           <li key={path}>
             <div
-              className={`group flex items-center gap-1.5 py-0.75 pr-2 text-[13px] ${
+              className={`group flex items-center gap-1.5 py-[3px] pr-2 text-[13px] ${
                 isActive
                   ? "bg-emerald-500/10 text-slate-900 dark:bg-white/10 dark:text-white"
                   : isSelected
@@ -178,26 +163,16 @@ export default function Explorer({
                   >
                     {isFolder ? (
                       <>
+                        {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         {isOpen ? (
-                          <ChevronDown size={14} />
+                          <FolderOpen size={15} className="shrink-0 text-amber-400" />
                         ) : (
-                          <ChevronRight size={14} />
-                        )}
-                        {isOpen ? (
-                          <FolderOpen
-                            size={15}
-                            className="shrink-0 text-amber-400"
-                          />
-                        ) : (
-                          <Folder
-                            size={15}
-                            className="shrink-0 text-amber-400"
-                          />
+                          <Folder size={15} className="shrink-0 text-amber-400" />
                         )}
                       </>
                     ) : (
                       <>
-                        <span className="w-3.5 shrink-0" />
+                        <span className="w-[14px] shrink-0" />
                         <FileCode2
                           size={15}
                           style={{ color: fileColor(node.name) }}
@@ -206,41 +181,39 @@ export default function Explorer({
                       </>
                     )}
                     <span className="truncate">{node.name}</span>
-                    {isDirty && (
-                      <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
-                    )}
+                    {isDirty && <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />}
                   </button>
                   {!readOnly && (
-                    <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
-                      {isFolder && (
-                        <>
-                          <RowAction
-                            label="New file"
-                            onClick={() => startCreate(path, "file")}
-                            icon={<FilePlus2 size={13} />}
-                          />
-                          <RowAction
-                            label="New folder"
-                            onClick={() => startCreate(path, "folder")}
-                            icon={<FolderPlus size={13} />}
-                          />
-                        </>
-                      )}
-                      <RowAction
-                        label="Rename"
-                        onClick={() => {
-                          setError(null);
-                          setCreating(null);
-                          setRenamingPath(path);
-                        }}
-                        icon={<Pencil size={13} />}
-                      />
-                      <RowAction
-                        label="Delete"
-                        onClick={() => setDeleteTarget({ path, node })}
-                        icon={<Trash2 size={13} />}
-                      />
-                    </span>
+                  <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                    {isFolder && (
+                      <>
+                        <RowAction
+                          label="New file"
+                          onClick={() => startCreate(path, "file")}
+                          icon={<FilePlus2 size={13} />}
+                        />
+                        <RowAction
+                          label="New folder"
+                          onClick={() => startCreate(path, "folder")}
+                          icon={<FolderPlus size={13} />}
+                        />
+                      </>
+                    )}
+                    <RowAction
+                      label="Rename"
+                      onClick={() => {
+                        setError(null);
+                        setCreating(null);
+                        setRenamingPath(path);
+                      }}
+                      icon={<Pencil size={13} />}
+                    />
+                    <RowAction
+                      label="Delete"
+                      onClick={() => setDeleteTarget({ path, node })}
+                      icon={<Trash2 size={13} />}
+                    />
+                  </span>
                   )}
                 </>
               )}
@@ -271,48 +244,44 @@ export default function Explorer({
           Explorer
         </p>
         {!readOnly && (
-          <div className="ml-auto flex items-center gap-0.5">
-            <button
-              type="button"
-              title="New file"
-              aria-label="New file"
-              className={headerButton}
-              onClick={() =>
-                startCreate(selectedFolder(selectedPath, tree), "file")
-              }
-            >
-              <FilePlus2 size={15} />
-            </button>
-            <button
-              type="button"
-              title="New folder"
-              aria-label="New folder"
-              className={headerButton}
-              onClick={() =>
-                startCreate(selectedFolder(selectedPath, tree), "folder")
-              }
-            >
-              <FolderPlus size={15} />
-            </button>
-            <button
-              type="button"
-              title="New project from template"
-              aria-label="New project from template"
-              className={headerButton}
-              onClick={onNewFromTemplate}
-            >
-              <LayoutTemplate size={15} />
-            </button>
-            <button
-              type="button"
-              title="Collapse folders"
-              aria-label="Collapse folders"
-              className={headerButton}
-              onClick={() => setExpanded(new Set())}
-            >
-              <ChevronsDownUp size={15} />
-            </button>
-          </div>
+        <div className="ml-auto flex items-center gap-0.5">
+          <button
+            type="button"
+            title="New file"
+            aria-label="New file"
+            className={headerButton}
+            onClick={() => startCreate(selectedFolder(selectedPath, tree), "file")}
+          >
+            <FilePlus2 size={15} />
+          </button>
+          <button
+            type="button"
+            title="New folder"
+            aria-label="New folder"
+            className={headerButton}
+            onClick={() => startCreate(selectedFolder(selectedPath, tree), "folder")}
+          >
+            <FolderPlus size={15} />
+          </button>
+          <button
+            type="button"
+            title="New project from template"
+            aria-label="New project from template"
+            className={headerButton}
+            onClick={onNewFromTemplate}
+          >
+            <LayoutTemplate size={15} />
+          </button>
+          <button
+            type="button"
+            title="Collapse folders"
+            aria-label="Collapse folders"
+            className={headerButton}
+            onClick={() => setExpanded(new Set())}
+          >
+            <ChevronsDownUp size={15} />
+          </button>
+        </div>
         )}
       </div>
 
@@ -438,10 +407,10 @@ function CreatingRow({
 }) {
   return (
     <li
-      className="flex items-center gap-1.5 py-0.75 pr-2"
+      className="flex items-center gap-1.5 py-[3px] pr-2"
       style={{ paddingLeft: 8 + depth * 14 }}
     >
-      <span className="w-3.5 shrink-0" />
+      <span className="w-[14px] shrink-0" />
       {type === "folder" ? (
         <Folder size={15} className="shrink-0 text-amber-400" />
       ) : (
@@ -449,9 +418,7 @@ function CreatingRow({
       )}
       <NameInput
         initialValue=""
-        placeholder={
-          type === "file" ? "file name (src/app.js ও চলবে)" : "folder name"
-        }
+        placeholder={type === "file" ? "file name (src/app.js ও চলবে)" : "folder name"}
         onSubmit={onSubmit}
         onCancel={onCancel}
       />

@@ -1,24 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Code2,
-  Download,
-  Eye,
-  GitFork,
-  Globe,
-  Loader2,
-  Lock,
-  LogIn,
-  LogOut,
-  Moon,
-  Play,
-  Share2,
-  Square,
-  Sun,
-  MonitorPlay,
-} from "lucide-react";
+import { ArrowLeft, Code2, Download, Eye, GitFork, Globe, Loader2, Lock, LogIn, LogOut, Moon, Play, Share2, Square, Sun, WandSparkles, MonitorPlay } from "lucide-react";
 
 interface TopBarProps {
   theme: "dark" | "light";
@@ -34,6 +17,7 @@ interface TopBarProps {
   previewOpen: boolean;
   onTogglePreview: () => void;
   running: boolean;
+  onFormat?: () => void;
   onRun: () => void;
   onStop: () => void;
   onLoginClick: () => void;
@@ -54,6 +38,7 @@ export default function TopBar({
   previewOpen,
   onTogglePreview,
   running,
+  onFormat,
   onRun,
   onStop,
   onLoginClick,
@@ -65,9 +50,7 @@ export default function TopBar({
         <span className="grid size-7 place-items-center rounded-md bg-emerald-500 text-white">
           <Code2 size={16} />
         </span>
-        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          Web IDE
-        </span>
+        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Web IDE</span>
       </div>
 
       <Link
@@ -79,9 +62,7 @@ export default function TopBar({
         <ArrowLeft size={16} />
       </Link>
       <span className="hidden truncate text-sm text-slate-500 dark:text-slate-400 sm:block">
-        <span className="font-medium text-slate-700 dark:text-slate-200">
-          {projectName}
-        </span>
+        <span className="font-medium text-slate-700 dark:text-slate-200">{projectName}</span>
         {activeFileName ? ` / ${activeFileName}` : ""}
       </span>
       {visibility && (
@@ -126,6 +107,17 @@ export default function TopBar({
         >
           <Download size={16} />
         </button>
+        {onFormat && (
+          <button
+            type="button"
+            onClick={onFormat}
+            title="Format file — Prettier (Shift+Alt+F)"
+            aria-label="Format file"
+            className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+          >
+            <WandSparkles size={16} />
+          </button>
+        )}
         <button
           type="button"
           onClick={onTogglePreview}

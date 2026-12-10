@@ -1,15 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Eye, EyeOff, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 
 export interface SecretItem {
   key: string;
@@ -173,13 +165,7 @@ export default function SecretsPanel({
                       return next;
                     })
                   }
-                  icon={
-                    shown.has(secret.key) ? (
-                      <EyeOff size={14} />
-                    ) : (
-                      <Eye size={14} />
-                    )
-                  }
+                  icon={shown.has(secret.key) ? <EyeOff size={14} /> : <Eye size={14} />}
                 />
                 <IconButton
                   label="Edit"
@@ -197,9 +183,7 @@ export default function SecretsPanel({
                 />
               </div>
               <p className="mt-1 truncate font-mono text-[12px] text-slate-500 dark:text-slate-400">
-                {shown.has(secret.key)
-                  ? secret.value || "(খালি)"
-                  : "••••••••••"}
+                {shown.has(secret.key) ? secret.value || "(খালি)" : "••••••••••"}
               </p>
             </li>
           ))}
@@ -230,11 +214,7 @@ export default function SecretsPanel({
             onClick={() => void save()}
             className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-600 disabled:opacity-50"
           >
-            {busy ? (
-              <Loader2 size={15} className="animate-spin" />
-            ) : (
-              <Plus size={15} />
-            )}
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
             {editing ? "Update করো" : "যোগ করো"}
           </button>
           {editing && (

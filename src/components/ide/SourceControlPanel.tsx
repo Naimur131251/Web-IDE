@@ -78,10 +78,7 @@ export default function SourceControlPanel({
     void load();
   }, [load]);
 
-  const changes = useMemo(
-    () => diffTrees(tree, latestTree),
-    [tree, latestTree],
-  );
+  const changes = useMemo(() => diffTrees(tree, latestTree), [tree, latestTree]);
 
   const commit = async () => {
     if (!message.trim() || changes.length === 0) return;
@@ -98,9 +95,7 @@ export default function SourceControlPanel({
         };
         const next = [snapshot, ...snapshots];
         if (!saveGuestSnapshots(next)) {
-          setError(
-            "Browser storage ভরে গেছে — পুরনো snapshot রাখা যাচ্ছে না। Login করে cloud project ব্যবহার করো।",
-          );
+          setError("Browser storage ভরে গেছে — পুরনো snapshot রাখা যাচ্ছে না। Login করে cloud project ব্যবহার করো।");
           return;
         }
         setSnapshots(next);
@@ -129,9 +124,7 @@ export default function SourceControlPanel({
     try {
       let snapshotTree = snapshot.tree ?? null;
       if (!snapshotTree && mode === "cloud" && projectId) {
-        const res = await fetch(
-          `/api/projects/${projectId}/commits/${snapshot.id}`,
-        );
+        const res = await fetch(`/api/projects/${projectId}/commits/${snapshot.id}`);
         if (!res.ok) throw new Error("restore failed");
         const data = await res.json();
         snapshotTree = data.commit.tree as TreeNode[];
@@ -157,9 +150,7 @@ export default function SourceControlPanel({
     });
     if (res.ok) {
       onRepoUrlChange(value);
-      onNotice(
-        value ? "✓ GitHub repo link save হয়েছে।" : "Repo link সরানো হয়েছে।",
-      );
+      onNotice(value ? "✓ GitHub repo link save হয়েছে।" : "Repo link সরানো হয়েছে।");
     } else {
       setError("Repo link save হয়নি।");
     }
@@ -222,10 +213,7 @@ export default function SourceControlPanel({
         ) : (
           <ul className="mt-2 space-y-1">
             {changes.map((change) => (
-              <li
-                key={change.path}
-                className="flex items-center gap-2 text-[13px]"
-              >
+              <li key={change.path} className="flex items-center gap-2 text-[13px]">
                 <span
                   className={`grid size-4 shrink-0 place-items-center rounded text-[10px] font-bold ${
                     change.kind === "added"
@@ -235,15 +223,9 @@ export default function SourceControlPanel({
                         : "bg-red-500/15 text-red-600 dark:text-red-400"
                   }`}
                 >
-                  {change.kind === "added"
-                    ? "A"
-                    : change.kind === "modified"
-                      ? "M"
-                      : "D"}
+                  {change.kind === "added" ? "A" : change.kind === "modified" ? "M" : "D"}
                 </span>
-                <span className="truncate font-mono text-[12px]">
-                  {change.path}
-                </span>
+                <span className="truncate font-mono text-[12px]">{change.path}</span>
               </li>
             ))}
           </ul>
@@ -266,11 +248,7 @@ export default function SourceControlPanel({
           onClick={() => void commit()}
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-600 disabled:opacity-50"
         >
-          {busy ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : (
-            <GitBranch size={15} />
-          )}
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <GitBranch size={15} />}
           Commit
         </button>
         {error && <p className="mt-2 text-[13px] text-red-500">{error}</p>}
@@ -281,9 +259,7 @@ export default function SourceControlPanel({
           <History size={13} /> History ({snapshots.length})
         </h3>
         {snapshots.length === 0 && !loading ? (
-          <p className="mt-2 text-[13px] text-slate-400">
-            এখনো কোনো commit নেই।
-          </p>
+          <p className="mt-2 text-[13px] text-slate-400">এখনো কোনো commit নেই।</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {snapshots.map((snapshot) => (
@@ -291,9 +267,7 @@ export default function SourceControlPanel({
                 key={snapshot.id}
                 className="rounded-lg border border-slate-200 p-2.5 dark:border-white/10"
               >
-                <p className="text-[13px] font-medium leading-snug">
-                  {snapshot.message}
-                </p>
+                <p className="text-[13px] font-medium leading-snug">{snapshot.message}</p>
                 <p className="mt-0.5 text-[11px] text-slate-400">
                   {new Date(snapshot.createdAt).toLocaleString("en-GB", {
                     day: "numeric",

@@ -80,10 +80,8 @@ export default function Dashboard() {
 
   const toggleVisibility = async (project: ProjectSummary) => {
     const visibility = project.visibility === "public" ? "private" : "public";
-    setProjects(
-      (prev) =>
-        prev?.map((p) => (p.id === project.id ? { ...p, visibility } : p)) ??
-        prev,
+    setProjects((prev) =>
+      prev?.map((p) => (p.id === project.id ? { ...p, visibility } : p)) ?? prev,
     );
     const res = await fetch(`/api/projects/${project.id}`, {
       method: "PATCH",
@@ -94,9 +92,7 @@ export default function Dashboard() {
   };
 
   const forkProject = async (project: ProjectSummary) => {
-    const res = await fetch(`/api/projects/${project.id}/fork`, {
-      method: "POST",
-    });
+    const res = await fetch(`/api/projects/${project.id}/fork`, { method: "POST" });
     if (res.ok) {
       const data = await res.json();
       router.push(`/editor/${data.project.id}`);
@@ -120,8 +116,7 @@ export default function Dashboard() {
     setError(null);
     try {
       const imported = await readZipFile(file);
-      const name =
-        file.name.replace(/\.zip$/i, "").slice(0, 80) || "uploaded-project";
+      const name = file.name.replace(/\.zip$/i, "").slice(0, 80) || "uploaded-project";
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -152,7 +147,7 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="bg-[#141414] text-slate-100">
+    <div className="min-h-dvh bg-[#141414] text-slate-100">
       <header className="border-b border-white/10">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <span className="grid size-8 place-items-center rounded-md bg-emerald-500 text-white">
@@ -194,9 +189,7 @@ export default function Dashboard() {
 
       <main className="mx-auto max-w-6xl px-4 py-10">
         <h1 className="text-2xl font-bold">
-          {user
-            ? `স্বাগতম, ${user.name.split(" ")[0]}!`
-            : "Web IDE-তে স্বাগতম!"}
+          {user ? `স্বাগতম, ${user.name.split(" ")[0]}!` : "Web IDE-তে স্বাগতম!"}
         </h1>
         <p className="mt-1 text-sm text-slate-400">
           {user
@@ -207,8 +200,8 @@ export default function Dashboard() {
         {dbConfigured === false && (
           <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-[13px] text-amber-400">
             Database এখনো setup করা হয়নি — login আর cloud project বন্ধ আছে।{" "}
-            <code className="font-mono">client/.env.local</code>-এ MONGODB_URI
-            বসালে চালু হবে। Guest project এখনো চলবে।
+            <code className="font-mono">client/.env.local</code>-এ MONGODB_URI বসালে চালু হবে।
+            Guest project এখনো চলবে।
           </p>
         )}
         {error && (
@@ -223,10 +216,7 @@ export default function Dashboard() {
             href="/editor/guest"
             className="group rounded-xl border border-dashed border-white/20 p-5 transition hover:border-emerald-500 hover:bg-emerald-500/5"
           >
-            <FolderGit2
-              size={24}
-              className="text-slate-400 group-hover:text-emerald-400"
-            />
+            <FolderGit2 size={24} className="text-slate-400 group-hover:text-emerald-400" />
             <h2 className="mt-3 font-medium">Guest project</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
               Login ছাড়া editor — code এই browser-এ save থাকে।
@@ -249,10 +239,7 @@ export default function Dashboard() {
               {uploading ? (
                 <Loader2 size={24} className="animate-spin text-emerald-400" />
               ) : (
-                <Upload
-                  size={24}
-                  className="text-slate-400 group-hover:text-emerald-400"
-                />
+                <Upload size={24} className="text-slate-400 group-hover:text-emerald-400" />
               )}
               <h2 className="mt-3 font-medium">Upload ZIP</h2>
               <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
@@ -269,10 +256,7 @@ export default function Dashboard() {
               onClick={() => setImportOpen(true)}
               className="group rounded-xl border border-dashed border-white/20 p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-500/5"
             >
-              <FolderGit2
-                size={24}
-                className="text-slate-400 group-hover:text-emerald-400"
-              />
+              <FolderGit2 size={24} className="text-slate-400 group-hover:text-emerald-400" />
               <h2 className="mt-3 font-medium">Import from GitHub</h2>
               <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
                 Public repo-র link দিয়ে project হিসেবে নিয়ে আসো।
@@ -286,10 +270,7 @@ export default function Dashboard() {
               onClick={() => setCreateOpen(true)}
               className="group rounded-xl border border-dashed border-white/20 p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-500/5"
             >
-              <Plus
-                size={24}
-                className="text-slate-400 group-hover:text-emerald-400"
-              />
+              <Plus size={24} className="text-slate-400 group-hover:text-emerald-400" />
               <h2 className="mt-3 font-medium">New project</h2>
               <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
                 Template বেছে নতুন project বানাও।
@@ -334,10 +315,7 @@ export default function Dashboard() {
                     className="group rounded-xl border border-white/10 bg-[#1c1c1c] p-5 transition hover:border-emerald-500/60"
                   >
                     <div className="flex items-start gap-2">
-                      <Link
-                        href={`/editor/${project.id}`}
-                        className="min-w-0 flex-1"
-                      >
+                      <Link href={`/editor/${project.id}`} className="min-w-0 flex-1">
                         <h3 className="truncate font-medium group-hover:text-emerald-400">
                           {project.name}
                         </h3>
@@ -441,11 +419,10 @@ export default function Dashboard() {
             visibility={shareTarget.visibility}
             onVisibilityChange={(visibility) => {
               setShareTarget({ ...shareTarget, visibility });
-              setProjects(
-                (prev) =>
-                  prev?.map((p) =>
-                    p.id === shareTarget.id ? { ...p, visibility } : p,
-                  ) ?? prev,
+              setProjects((prev) =>
+                prev?.map((p) =>
+                  p.id === shareTarget.id ? { ...p, visibility } : p,
+                ) ?? prev,
               );
             }}
             onClose={() => setShareTarget(null)}
@@ -505,9 +482,7 @@ export default function Dashboard() {
                 type="button"
                 className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-600"
                 onClick={async () => {
-                  await fetch(`/api/projects/${deleteTarget.id}`, {
-                    method: "DELETE",
-                  });
+                  await fetch(`/api/projects/${deleteTarget.id}`, { method: "DELETE" });
                   setDeleteTarget(null);
                   void loadProjects();
                 }}
@@ -600,9 +575,7 @@ function CreateProjectDialog({
           autoFocus
           className="mt-4 w-full rounded-md border border-white/15 bg-[#2a2a2a] px-3 py-2 text-sm outline-none transition focus:border-emerald-500"
         />
-        <p className="mt-4 text-[13px] font-medium text-slate-300">
-          Template বেছে নাও
-        </p>
+        <p className="mt-4 text-[13px] font-medium text-slate-300">Template বেছে নাও</p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {TEMPLATES.map((template) => (
             <button
@@ -705,6 +678,7 @@ function RenameDialog({
   );
 }
 
+
 function ImportGitHubDialog({
   onClose,
   onImported,
@@ -725,10 +699,7 @@ function ImportGitHubDialog({
       const res = await fetch("/api/import-github", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: url.trim(),
-          branch: branch.trim() || undefined,
-        }),
+        body: JSON.stringify({ url: url.trim(), branch: branch.trim() || undefined }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -763,8 +734,8 @@ function ImportGitHubDialog({
           </button>
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-slate-400">
-          Public repo-র link দাও। সর্বোচ্চ 200টা text/code file (মোট 1MB) আসবে —
-          binary file, node_modules বাদ যাবে।
+          Public repo-র link দাও। সর্বোচ্চ 200টা text/code file (মোট 1MB)
+          আসবে — binary file, node_modules বাদ যাবে।
         </p>
         <input
           value={url}

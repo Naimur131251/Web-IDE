@@ -10,6 +10,7 @@ import {
   createNode,
   deleteNode,
   findNode,
+  flattenFiles,
   INITIAL_TREE,
   languageFromName,
   PROJECT_NAME,
@@ -27,7 +28,19 @@ import SourceControlPanel from "./SourceControlPanel";
 import SecretsPanel from "./SecretsPanel";
 import Explorer from "./Explorer";
 import EditorTabs from "./EditorTabs";
-import BottomPanel, { type OutputLine } from "./BottomPanel";
+import BottomPanel, { type OutputLine, type PanelTab } from "./BottomPanel";
+import SettingsPanel from "./SettingsPanel";
+import CommandPalette, { type PaletteItem } from "./CommandPalette";
+import {
+  DEFAULT_SETTINGS,
+  loadSettings,
+  saveSettings,
+  type EditorSettings,
+} from "@/lib/settings";
+import { formatCode, isFormattable } from "@/lib/format";
+import { lintFile } from "@/lib/lint";
+import type { Problem } from "@/lib/problems";
+import type * as Monaco from "monaco-editor";
 import { runnableLanguage, runJavaScript, runRemote } from "@/lib/runner";
 import { previewTarget } from "@/lib/preview";
 import PreviewPanel from "./PreviewPanel";
@@ -62,12 +75,20 @@ interface IdeShellProps {
 
 export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const router = useRouter();
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [settings, setSettings] = useState<EditorSettings>(DEFAULT_SETTINGS);
+  const theme = settings.theme;
+  const settingsLoadedRef = useRef(false);
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setSettings(loadSettings());
+    /* eslint-enable react-hooks/set-state-in-effect */
+    settingsLoadedRef.current = true;
+  }, []);
+  useEffect(() => {
+    if (settingsLoadedRef.current) saveSettings(settings);
+  }, [settings]);
   const [tree, setTree] = useState<TreeNode[]>(INITIAL_TREE);
-  const [openTabs, setOpenTabs] = useState<string[]>([
-    "script.js",
-    "index.html",
-  ]);
+  const [openTabs, setOpenTabs] = useState<string[]>(["script.js", "index.html"]);
   const [activePath, setActivePath] = useState<string | null>("script.js");
   const [dirtyPaths, setDirtyPaths] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState(true);
@@ -83,21 +104,24 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<PanelTab>("output");
+  const [palette, setPalette] = useState<"files" | "commands" | null>(null);
+  const [lintProblems, setLintProblems] = useState<Problem[]>([]);
+  const [tsProblems, setTsProblems] = useState<Problem[]>([]);
+  const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const [dbConfigured, setDbConfigured] = useState(false);
 
   // Cloud project state
   const [projectName, setProjectName] = useState(
     mode === "guest" ? "Guest project" : PROJECT_NAME,
   );
-  const [visibility, setVisibility] = useState<"private" | "public" | null>(
-    null,
-  );
+  const [visibility, setVisibility] = useState<"private" | "public" | null>(null);
   const [repoUrl, setRepoUrl] = useState<string | null>(null);
   const [envSecrets, setEnvSecrets] = useState<Record<string, string>>({});
   const [readOnly, setReadOnly] = useState(mode === "cloud");
-  const [loadState, setLoadState] = useState<
-    "loading" | "ready" | "not-found" | "error"
-  >(mode === "cloud" ? "loading" : "ready");
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "not-found" | "error">(
+    mode === "cloud" ? "loading" : "ready",
+  );
   const loadedRef = useRef(false);
 
   const { data: session } = useSession();
@@ -174,10 +198,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
         if (!project.isOwner) {
           setOutputLines((lines) => [
             ...lines,
-            {
-              text: "👁 এটা public project — read-only, edit করা যাবে না।",
-              kind: "info",
-            },
+            { text: "👁 এটা public project — read-only, edit করা যাবে না।", kind: "info" },
           ]);
         }
       } catch {
@@ -191,8 +212,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
 
   // Owner's env secrets, for JS run + preview injection (never for viewers).
   useEffect(() => {
-    if (mode !== "cloud" || !projectId || readOnly || loadState !== "ready")
-      return;
+    if (mode !== "cloud" || !projectId || readOnly || loadState !== "ready") return;
     let cancelled = false;
     fetch(`/api/projects/${projectId}/secrets`)
       .then((res) => (res.ok ? res.json() : null))
@@ -249,22 +269,6 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     return () => clearTimeout(timer);
   }, [tree, openTabs, activePath, loadState, readOnly, saveWorkspace]);
 
-  // Ctrl+S saves immediately.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void saveWorkspace({ tree, openTabs, activePath }).then((ok) => {
-          if (ok) {
-            setDirtyPaths(new Set());
-            setSaved(true);
-          }
-        });
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tree, openTabs, activePath, saveWorkspace]);
 
   const activeNode = useMemo(
     () => (activePath ? findNode(tree, activePath) : null),
@@ -292,6 +296,140 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     setDirtyPaths((prev) => new Set(prev).add(path));
   }, []);
 
+  const problems = useMemo(
+    () =>
+      [...tsProblems, ...lintProblems].sort(
+        (a, b) =>
+          a.line - b.line ||
+          a.column - b.column ||
+          (a.severity === "error" ? 0 : 1) - (b.severity === "error" ? 0 : 1),
+      ),
+    [tsProblems, lintProblems],
+  );
+  const problemCounts = useMemo(
+    () => ({
+      errors: problems.filter((p) => p.severity === "error").length,
+      warnings: problems.filter((p) => p.severity === "warning").length,
+    }),
+    [problems],
+  );
+
+  const projectFiles = useMemo(
+    () =>
+      flattenFiles(tree).filter((f) => /\.(js|mjs|cjs|jsx|ts|tsx|json)$/i.test(f.path)),
+    [tree],
+  );
+
+  const jumpTo = useCallback((path: string, line: number, column: number) => {
+    setOpenTabs((tabs) => (tabs.includes(path) ? tabs : [...tabs, path]));
+    setActivePath(path);
+    // Model switches on re-render; reveal shortly after.
+    setTimeout(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.setPosition({ lineNumber: line, column });
+      editor.revealLineInCenter(line);
+      editor.focus();
+    }, 90);
+  }, []);
+
+  // Go-to-definition into another file opens it in our tabs.
+  useEffect(() => {
+    void import("./CodeEditor").then((mod) => mod.registerDefinitionOpener(jumpTo));
+  }, [jumpTo]);
+
+  const formatActiveFile = useCallback(async (): Promise<TreeNode[] | null> => {
+    if (readOnly || !activePath || activeNode?.type !== "file") return null;
+    if (!isFormattable(activePath)) {
+      setPanelOpen(true);
+      setPanelTab("output");
+      setOutputLines((lines) => [
+        ...lines,
+        { text: `${activePath} — এই file type Prettier দিয়ে format করা যায় না।`, kind: "info" },
+      ]);
+      return null;
+    }
+    try {
+      const formatted = await formatCode(activePath, activeNode.content ?? "", settings);
+      if (formatted === (activeNode.content ?? "")) {
+        setOutputLines((lines) => [
+          ...lines,
+          { text: `✨ ${activePath} আগেই formatted আছে।`, kind: "success" },
+        ]);
+        return tree;
+      }
+      const position = editorRef.current?.getPosition();
+      const nextTree = updateFileContent(tree, activePath, formatted);
+      setTree(nextTree);
+      setDirtyPaths((prev) => new Set(prev).add(activePath));
+      setOutputLines((lines) => [
+        ...lines,
+        { text: `✨ ${activePath} format হয়েছে (Prettier)।`, kind: "success" },
+      ]);
+      if (position) {
+        setTimeout(() => {
+          editorRef.current?.setPosition(position);
+          editorRef.current?.focus();
+        }, 30);
+      }
+      return nextTree;
+    } catch {
+      setPanelOpen(true);
+      setPanelTab("output");
+      setOutputLines((lines) => [
+        ...lines,
+        {
+          text: `⚠ ${activePath} format করা যায়নি — code-এ syntax ভুল আছে কিনা দেখো।`,
+          kind: "error",
+        },
+      ]);
+      return null;
+    }
+  }, [readOnly, activePath, activeNode, settings, tree]);
+
+  const handleSave = useCallback(async () => {
+    let treeToSave = tree;
+    // Format-on-save applies only to explicit Ctrl+S, never to the
+    // background auto-save (that would move the cursor while typing).
+    if (settings.formatOnSave && !readOnly && activePath && isFormattable(activePath)) {
+      const formattedTree = await formatActiveFile();
+      if (formattedTree) treeToSave = formattedTree;
+    }
+    const ok = await saveWorkspace({ tree: treeToSave, openTabs, activePath });
+    if (ok) {
+      setDirtyPaths(new Set());
+      setSaved(true);
+    }
+  }, [tree, openTabs, activePath, saveWorkspace, settings.formatOnSave, readOnly, formatActiveFile]);
+
+  // ESLint the active file, debounced.
+  const activeContent = activeNode?.type === "file" ? (activeNode.content ?? "") : null;
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setLintProblems([]);
+    setTsProblems([]);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [activePath]);
+
+  useEffect(() => {
+    if (!settings.lintEnabled) {
+      /* eslint-disable-next-line react-hooks/set-state-in-effect */
+      setLintProblems([]);
+      return;
+    }
+    if (!activePath || activeContent === null) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void lintFile(activePath, activeContent).then((found) => {
+        if (!cancelled) setLintProblems(found);
+      });
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activePath, activeContent, settings.lintEnabled]);
+
   const handleCreate = useCallback(
     (parentPath: string, name: string, type: NodeType): string | null => {
       const result = createNode(tree, parentPath, name, type);
@@ -310,13 +448,9 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
       setTree(result.tree);
       setOpenTabs((tabs) => remapPaths(tabs, path, result.path));
       setActivePath((current) =>
-        current
-          ? (remapPaths([current], path, result.path)[0] ?? current)
-          : current,
+        current ? (remapPaths([current], path, result.path)[0] ?? current) : current,
       );
-      setDirtyPaths(
-        (prev) => new Set(remapPaths([...prev], path, result.path)),
-      );
+      setDirtyPaths((prev) => new Set(remapPaths([...prev], path, result.path)));
       return null;
     },
     [tree],
@@ -349,10 +483,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     setActivePath(template.openFile);
     setDirtyPaths(new Set());
     setTemplatePickerOpen(false);
-    setOutputLines((lines) => [
-      ...lines,
-      { text: `Template applied: ${template.name}`, kind: "info" },
-    ]);
+    setOutputLines((lines) => [...lines, { text: `Template applied: ${template.name}`, kind: "info" }]);
   }, []);
 
   const handleStop = useCallback(() => {
@@ -380,8 +511,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
         ]);
         return;
       }
-      const hint =
-        "এই file run করা যায় না — JS, Python, C, C++, Java file খোলো।";
+      const hint = "এই file run করা যায় না — JS, Python, C, C++, Java file খোলো।";
       setOutputLines((lines) => [
         ...lines,
         { text: `▶ ${activePath}`, kind: "info" },
@@ -392,10 +522,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
 
     const code = activeNode.content ?? "";
     setRunning(true);
-    setOutputLines((lines) => [
-      ...lines,
-      { text: `▶ ${activePath}`, kind: "info" },
-    ]);
+    setOutputLines((lines) => [...lines, { text: `▶ ${activePath}`, kind: "info" }]);
     try {
       let result;
       if (language === "javascript") {
@@ -410,19 +537,11 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
       setOutputLines((lines) => {
         const next = [...lines];
         if (result.compileError.trim())
-          next.push({
-            text: result.compileError.replace(/\n$/, ""),
-            kind: "error",
-          });
-        if (result.stdout)
-          next.push({ text: result.stdout.replace(/\n$/, ""), kind: "stdout" });
+          next.push({ text: result.compileError.replace(/\n$/, ""), kind: "error" });
+        if (result.stdout) next.push({ text: result.stdout.replace(/\n$/, ""), kind: "stdout" });
         if (result.stderr.trim())
           next.push({ text: result.stderr.replace(/\n$/, ""), kind: "stderr" });
-        if (
-          !result.stdout &&
-          !result.stderr.trim() &&
-          !result.compileError.trim()
-        )
+        if (!result.stdout && !result.stderr.trim() && !result.compileError.trim())
           next.push({ text: "(কোনো output নেই)", kind: "info" });
         next.push({
           text: `✓ শেষ — ${(result.timeMs / 1000).toFixed(1)}s · ${result.runner}${
@@ -430,10 +549,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               ? ` · exit code ${result.exitCode}`
               : ""
           }`,
-          kind:
-            result.exitCode === 0 || result.exitCode === null
-              ? "success"
-              : "error",
+          kind: result.exitCode === 0 || result.exitCode === null ? "success" : "error",
         });
         return next;
       });
@@ -453,17 +569,125 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     }
   }, [activePath, activeNode, running, stdin, envSecrets]);
 
-  // Ctrl+Enter runs the active file.
+  // Keyboard shortcuts (Phase 10) — list shown in Settings.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === "s") {
+        e.preventDefault();
+        void handleSave();
+      } else if (mod && e.key === "Enter") {
         e.preventDefault();
         void handleRun();
+      } else if (mod && key === "p") {
+        e.preventDefault();
+        setPalette((current) =>
+          e.shiftKey ? "commands" : current === "files" ? null : "files",
+        );
+      } else if (mod && key === "b") {
+        e.preventDefault();
+        setSidePanel((current) => (current === null ? "explorer" : null));
+      } else if (mod && e.key === "`") {
+        e.preventDefault();
+        setPanelOpen((open) => !open);
+      } else if (e.shiftKey && e.altKey && key === "f") {
+        e.preventDefault();
+        void formatActiveFile();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleRun]);
+  }, [handleRun, handleSave, formatActiveFile]);
+
+  const paletteItems: PaletteItem[] = useMemo(() => {
+    if (palette === "files") {
+      return flattenFiles(tree).map((file) => ({
+        id: file.path,
+        label: file.path,
+        filePath: file.path,
+        run: () => openFile(file.path),
+      }));
+    }
+    const items: PaletteItem[] = [
+      { id: "run", label: "Run active file", hint: "Ctrl+Enter", run: () => void handleRun() },
+      {
+        id: "format",
+        label: "Format active file (Prettier)",
+        hint: "Shift+Alt+F",
+        run: () => void formatActiveFile(),
+      },
+      {
+        id: "preview",
+        label: previewOpen ? "Preview বন্ধ করো" : "Preview খোলো",
+        run: () => setPreviewOpen((open) => !open),
+      },
+      {
+        id: "terminal",
+        label: "Terminal খোলো",
+        run: () => {
+          setPanelOpen(true);
+          setPanelTab("terminal");
+        },
+      },
+      {
+        id: "problems",
+        label: "Problems দেখো",
+        run: () => {
+          setPanelOpen(true);
+          setPanelTab("problems");
+        },
+      },
+      { id: "settings", label: "Settings খোলো", run: () => setSidePanel("settings") },
+      {
+        id: "theme",
+        label: settings.theme === "dark" ? "Light theme" : "Dark theme",
+        run: () =>
+          setSettings((prev) => ({
+            ...prev,
+            theme: prev.theme === "dark" ? "light" : "dark",
+          })),
+      },
+      {
+        id: "sidebar",
+        label: "Sidebar দেখানো/লুকানো",
+        hint: "Ctrl+B",
+        run: () => setSidePanel((current) => (current === null ? "explorer" : null)),
+      },
+      {
+        id: "panel",
+        label: "নিচের panel দেখানো/লুকানো",
+        hint: "Ctrl+`",
+        run: () => setPanelOpen((open) => !open),
+      },
+      {
+        id: "quick-open",
+        label: "Quick open file",
+        hint: "Ctrl+P",
+        run: () => setPalette("files"),
+      },
+      {
+        id: "download-zip",
+        label: "Project ZIP download",
+        run: () => downloadProjectZip(projectName, tree),
+      },
+      ...(readOnly
+        ? []
+        : [
+            {
+              id: "new-file",
+              label: "নতুন file (Explorer থেকে)",
+              run: () => setSidePanel("explorer" as const),
+            },
+            {
+              id: "template",
+              label: "Template থেকে নতুন করে শুরু",
+              run: () => setTemplatePickerOpen(true),
+            },
+          ]),
+    ];
+    return items;
+  }, [palette, tree, openFile, handleRun, formatActiveFile, previewOpen, settings.theme, projectName, readOnly]);
 
   if (loadState === "loading") {
     return (
@@ -477,9 +701,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#1e1e1e] px-4 text-center">
         <p className="text-lg font-semibold text-slate-100">
-          {loadState === "not-found"
-            ? "Project খুঁজে পাওয়া যায়নি"
-            : "Project load হয়নি"}
+          {loadState === "not-found" ? "Project খুঁজে পাওয়া যায়নি" : "Project load হয়নি"}
         </p>
         <p className="max-w-sm text-sm text-slate-400">
           {loadState === "not-found"
@@ -527,7 +749,15 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           visibility={visibility}
           user={user ? { name: user.name, email: user.email } : null}
           onToggleTheme={() =>
-            setTheme((t) => (t === "dark" ? "light" : "dark"))
+            setSettings((prev) => ({
+              ...prev,
+              theme: prev.theme === "dark" ? "light" : "dark",
+            }))
+          }
+          onFormat={
+            !readOnly && activePath && isFormattable(activePath)
+              ? () => void formatActiveFile()
+              : undefined
           }
           onShare={
             mode === "cloud" && !readOnly ? () => setShareOpen(true) : undefined
@@ -556,10 +786,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               setPanelOpen(true);
               setOutputLines((lines) => [
                 ...lines,
-                {
-                  text: "Preview-এর জন্য একটা HTML বা React (JSX/TSX) file লাগবে।",
-                  kind: "info",
-                },
+                { text: "Preview-এর জন্য একটা HTML বা React (JSX/TSX) file লাগবে।", kind: "info" },
               ]);
               return;
             }
@@ -573,10 +800,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
             await signOut();
             if (mode === "cloud") router.push("/");
             else
-              setOutputLines((lines) => [
-                ...lines,
-                { text: "Logout হয়েছে — guest mode।", kind: "info" },
-              ]);
+              setOutputLines((lines) => [...lines, { text: "Logout হয়েছে — guest mode।", kind: "info" }]);
           }}
         />
 
@@ -586,7 +810,11 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
             onSelectPanel={(panel) =>
               setSidePanel((current) => (current === panel ? null : panel))
             }
+            onQuickOpen={() => setPalette("files")}
           />
+          {sidePanel === "settings" && (
+            <SettingsPanel settings={settings} onChange={setSettings} />
+          )}
           {sidePanel === "git" && (
             <SourceControlPanel
               mode={mode}
@@ -598,9 +826,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               onRestore={(restored) => {
                 setTree(restored);
                 setOpenTabs((tabs) =>
-                  tabs.filter(
-                    (path) => findNode(restored, path)?.type === "file",
-                  ),
+                  tabs.filter((path) => findNode(restored, path)?.type === "file"),
                 );
                 setActivePath((current) =>
                   current && findNode(restored, current)?.type === "file"
@@ -640,54 +866,75 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
 
           <main className="flex min-w-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-              <EditorTabs
-                openTabs={openTabs}
-                activePath={activePath}
-                dirtyPaths={dirtyPaths}
-                onSelect={setActivePath}
-                onClose={closeTab}
-              />
-              <div className="min-h-0 flex-1">
-                {activePath && activeNode?.type === "file" ? (
-                  <CodeEditor
-                    readOnly={readOnly}
-                    path={activePath}
-                    content={activeNode.content ?? ""}
-                    theme={theme}
-                    onChange={updateContent}
-                    onCursorChange={(line, column) =>
-                      setCursor({ line, column })
-                    }
-                  />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-400 dark:text-slate-500">
-                    <FileCode2 size={48} strokeWidth={1.2} />
-                    <p className="text-sm">বাম পাশ থেকে একটা file খোলো</p>
-                  </div>
-                )}
-              </div>
-              {panelOpen && (
-                <BottomPanel
-                  tree={tree}
-                  user={user ? { name: user.name } : null}
-                  onLoginClick={() => setAuthDialogOpen(true)}
-                  outputLines={outputLines}
-                  stdin={stdin}
-                  running={running}
-                  onStdinChange={setStdin}
-                  onClearOutput={() => setOutputLines([])}
-                  onClose={() => setPanelOpen(false)}
+            <EditorTabs
+              openTabs={openTabs}
+              activePath={activePath}
+              dirtyPaths={dirtyPaths}
+              onSelect={setActivePath}
+              onClose={closeTab}
+            />
+            <div className="min-h-0 flex-1">
+              {activePath && activeNode?.type === "file" ? (
+                <CodeEditor
+                  readOnly={readOnly}
+                  path={activePath}
+                  content={activeNode.content ?? ""}
+                  settings={settings}
+                  projectFiles={projectFiles}
+                  lintProblems={settings.lintEnabled ? lintProblems : []}
+                  onChange={updateContent}
+                  onCursorChange={(line, column) => setCursor({ line, column })}
+                  onDiagnostics={(path, found) => {
+                    if (path === activePath) setTsProblems(found);
+                  }}
+                  onEditorMount={(editor) => {
+                    editorRef.current = editor;
+                  }}
+                  onOpenFileAt={jumpTo}
+                  onShortcut={(action) => {
+                    if (action === "save") void handleSave();
+                    else if (action === "run") void handleRun();
+                    else if (action === "quick-open") setPalette("files");
+                    else if (action === "command-palette") setPalette("commands");
+                    else if (action === "toggle-sidebar")
+                      setSidePanel((current) => (current === null ? "explorer" : null));
+                    else if (action === "toggle-panel") setPanelOpen((open) => !open);
+                    else if (action === "format") void formatActiveFile();
+                  }}
                 />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-400 dark:text-slate-500">
+                  <FileCode2 size={48} strokeWidth={1.2} />
+                  <p className="text-sm">বাম পাশ থেকে একটা file খোলো</p>
+                </div>
               )}
+            </div>
+            {panelOpen && (
+              <BottomPanel
+                tree={tree}
+                user={user ? { name: user.name } : null}
+                onLoginClick={() => setAuthDialogOpen(true)}
+                outputLines={outputLines}
+                stdin={stdin}
+                running={running}
+                onStdinChange={setStdin}
+                onClearOutput={() => setOutputLines([])}
+                onClose={() => setPanelOpen(false)}
+                problems={problems}
+                onProblemClick={(problem) =>
+                  jumpTo(problem.path, problem.line, problem.column)
+                }
+                tab={panelTab}
+                onTabChange={setPanelTab}
+              />
+            )}
             </div>
             {previewOpen && previewTarget(tree, activePath) && (
               <PreviewPanel
                 tree={tree}
-                target={
-                  previewTarget(tree, activePath) as NonNullable<
-                    ReturnType<typeof previewTarget>
-                  >
-                }
+                target={previewTarget(tree, activePath) as NonNullable<
+                  ReturnType<typeof previewTarget>
+                >}
                 env={readOnly ? {} : envSecrets}
                 onClose={() => setPreviewOpen(false)}
                 onConsole={(level, text) =>
@@ -695,10 +942,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
                     ...lines.slice(-199),
                     {
                       text: `[preview] ${text}`,
-                      kind:
-                        level === "error" || level === "warn"
-                          ? "stderr"
-                          : "stdout",
+                      kind: level === "error" || level === "warn" ? "stderr" : "stdout",
                     },
                   ])
                 }
@@ -714,6 +958,12 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           panelOpen={panelOpen}
           saved={saved}
           onTogglePanel={() => setPanelOpen((open) => !open)}
+          problemCounts={problemCounts}
+          tabSize={settings.tabSize}
+          onProblemsClick={() => {
+            setPanelOpen(true);
+            setPanelTab("problems");
+          }}
         />
       </div>
 
@@ -731,6 +981,13 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
           visibility={visibility}
           onVisibilityChange={setVisibility}
           onClose={() => setShareOpen(false)}
+        />
+      )}
+      {palette && (
+        <CommandPalette
+          mode={palette}
+          items={paletteItems}
+          onClose={() => setPalette(null)}
         />
       )}
       {templatePickerOpen && !readOnly && (

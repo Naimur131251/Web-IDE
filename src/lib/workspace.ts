@@ -284,7 +284,11 @@ function childrenOf(tree: TreeNode[], parentPath: string): TreeNode[] | null {
   return parent?.children ?? null;
 }
 
-export function siblingExists(tree: TreeNode[], parentPath: string, name: string): boolean {
+export function siblingExists(
+  tree: TreeNode[],
+  parentPath: string,
+  name: string,
+): boolean {
   const siblings = childrenOf(tree, parentPath);
   return !!siblings?.some((n) => n.name.toLowerCase() === name.toLowerCase());
 }
@@ -297,7 +301,11 @@ export function collectFilePaths(node: TreeNode, prefix: string): string[] {
   );
 }
 
-export function updateFileContent(tree: TreeNode[], path: string, content: string): TreeNode[] {
+export function updateFileContent(
+  tree: TreeNode[],
+  path: string,
+  content: string,
+): TreeNode[] {
   const next = cloneTree(tree);
   const node = findNode(next, path);
   if (node && node.type === "file") node.content = content;
@@ -315,7 +323,10 @@ export function createNode(
   rawName: string,
   type: NodeType,
 ): { tree: TreeNode[]; path: string } | { error: string } {
-  const segments = rawName.split("/").map((s) => s.trim()).filter(Boolean);
+  const segments = rawName
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (segments.length === 0) return { error: "নাম দিতে হবে।" };
 
   const next = cloneTree(tree);
@@ -326,16 +337,23 @@ export function createNode(
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     const isLast = i === segments.length - 1;
-    const existing = siblings.find((n) => n.name.toLowerCase() === segment.toLowerCase());
+    const existing = siblings.find(
+      (n) => n.name.toLowerCase() === segment.toLowerCase(),
+    );
 
     if (isLast) {
       if (existing) return { error: `"${segment}" নামে আগে থেকেই আছে।` };
       siblings.push(
-        type === "file" ? fileNode(segment, defaultContent(segment)) : folderNode(segment),
+        type === "file"
+          ? fileNode(segment, defaultContent(segment))
+          : folderNode(segment),
       );
       const sorted = sortNodes(siblings);
       siblings.splice(0, siblings.length, ...sorted);
-      return { tree: next, path: currentPath ? `${currentPath}/${segment}` : segment };
+      return {
+        tree: next,
+        path: currentPath ? `${currentPath}/${segment}` : segment,
+      };
     }
 
     if (existing && existing.type === "file") {
@@ -361,7 +379,9 @@ export function renameNode(
   if (!name) return { error: "নাম দিতে হবে।" };
   if (name.includes("/")) return { error: "নামে / দেওয়া যাবে না।" };
 
-  const parentPath = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  const parentPath = path.includes("/")
+    ? path.slice(0, path.lastIndexOf("/"))
+    : "";
   const oldName = path.split("/").pop() ?? "";
   if (name !== oldName && siblingExists(tree, parentPath, name)) {
     return { error: `"${name}" নামে আগে থেকেই আছে।` };
@@ -382,7 +402,9 @@ export function renameNode(
 
 export function deleteNode(tree: TreeNode[], path: string): TreeNode[] {
   const next = cloneTree(tree);
-  const parentPath = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  const parentPath = path.includes("/")
+    ? path.slice(0, path.lastIndexOf("/"))
+    : "";
   const name = path.split("/").pop() ?? "";
   const siblings = childrenOf(next, parentPath);
   if (siblings) {
@@ -393,7 +415,11 @@ export function deleteNode(tree: TreeNode[], path: string): TreeNode[] {
 }
 
 /** Remap open-tab paths after a rename (folder rename moves children too). */
-export function remapPaths(paths: string[], oldPath: string, newPath: string): string[] {
+export function remapPaths(
+  paths: string[],
+  oldPath: string,
+  newPath: string,
+): string[] {
   return paths.map((p) => {
     if (p === oldPath) return newPath;
     if (p.startsWith(`${oldPath}/`)) return newPath + p.slice(oldPath.length);
@@ -403,4 +429,17 @@ export function remapPaths(paths: string[], oldPath: string, newPath: string): s
 
 export function isValidName(name: string): boolean {
   return !/[\\:*?"<>|]/.test(name);
+}
+
+/** Every file in the tree as {path, content} (Phase 10 helpers). */
+export function flattenFiles(
+  tree: TreeNode[],
+  prefix = "",
+): { path: string; content: string }[] {
+  return tree.flatMap((node) => {
+    const path = prefix ? `${prefix}/${node.name}` : node.name;
+    return node.type === "file"
+      ? [{ path, content: node.content ?? "" }]
+      : flattenFiles(node.children ?? [], path);
+  });
 }

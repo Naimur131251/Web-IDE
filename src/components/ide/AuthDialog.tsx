@@ -10,11 +10,7 @@ interface AuthDialogProps {
   onSuccess: () => void;
 }
 
-export default function AuthDialog({
-  dbConfigured,
-  onClose,
-  onSuccess,
-}: AuthDialogProps) {
+export default function AuthDialog({ dbConfigured, onClose, onSuccess }: AuthDialogProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -29,11 +25,7 @@ export default function AuthDialog({
     try {
       const result =
         mode === "register"
-          ? await signUp.email({
-              name: name.trim(),
-              email: email.trim(),
-              password,
-            })
+          ? await signUp.email({ name: name.trim(), email: email.trim(), password })
           : await signIn.email({ email: email.trim(), password });
       if (result.error) {
         setError(friendlyError(result.error.message, mode));
@@ -74,9 +66,8 @@ export default function AuthDialog({
           <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-[13px] leading-relaxed text-amber-700 dark:text-amber-400">
             Database এখনো setup করা হয়নি, তাই login চালু নেই।{" "}
             <code className="font-mono">client/.env.local</code>-এ{" "}
-            <code className="font-mono">MONGODB_URI</code> বসিয়ে server restart
-            করলেই login চালু হবে। ততক্ষণ guest mode-এ কাজ চলবে, code browser-এ
-            save থাকবে।
+            <code className="font-mono">MONGODB_URI</code> বসিয়ে server restart করলেই login
+            চালু হবে। ততক্ষণ guest mode-এ কাজ চলবে, code browser-এ save থাকবে।
           </p>
         ) : (
           <>
@@ -111,9 +102,7 @@ export default function AuthDialog({
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
-                autoComplete={
-                  mode === "register" ? "new-password" : "current-password"
-                }
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
               />
               {error && (
                 <p className="rounded-md bg-red-500/10 px-3 py-2 text-[13px] text-red-600 dark:text-red-400">
@@ -167,15 +156,9 @@ export default function AuthDialog({
   );
 }
 
-function friendlyError(
-  message: string | undefined,
-  mode: "login" | "register",
-): string {
+function friendlyError(message: string | undefined, mode: "login" | "register"): string {
   const text = (message ?? "").toLowerCase();
-  if (
-    text.includes("invalid") &&
-    (text.includes("password") || text.includes("credential"))
-  ) {
+  if (text.includes("invalid") && (text.includes("password") || text.includes("credential"))) {
     return "Email বা password ভুল হয়েছে।";
   }
   if (text.includes("already") || text.includes("exist")) {

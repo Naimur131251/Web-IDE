@@ -1,14 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ExternalLink,
-  Monitor,
-  RefreshCw,
-  Smartphone,
-  Tablet,
-  X,
-} from "lucide-react";
+import { ExternalLink, Monitor, RefreshCw, Smartphone, Tablet, X } from "lucide-react";
 import { buildPreviewHtml, type PreviewTarget } from "@/lib/preview";
 import { buildReactPreviewHtml } from "@/lib/react-preview";
 import type { TreeNode } from "@/lib/workspace";
@@ -48,11 +41,7 @@ export default function PreviewPanel({
   const htmlPreview = useMemo(
     () =>
       target.kind === "html"
-        ? buildPreviewHtml(
-            tree,
-            target.path,
-            JSON.parse(envKey) as Record<string, string>,
-          )
+        ? buildPreviewHtml(tree, target.path, JSON.parse(envKey) as Record<string, string>)
         : "",
     [tree, target, envKey],
   );
@@ -92,18 +81,12 @@ export default function PreviewPanel({
   }, []);
 
   const openInNewTab = () => {
-    const url = URL.createObjectURL(
-      new Blob([builtHtml], { type: "text/html" }),
-    );
+    const url = URL.createObjectURL(new Blob([builtHtml], { type: "text/html" }));
     window.open(url, "_blank");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
-  const deviceButton = (
-    value: Device,
-    label: string,
-    icon: React.ReactNode,
-  ) => (
+  const deviceButton = (value: Device, label: string, icon: React.ReactNode) => (
     <button
       type="button"
       title={label}
@@ -123,17 +106,12 @@ export default function PreviewPanel({
     <section className="flex w-[45%] min-w-72 shrink-0 flex-col border-l border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#181818]">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-slate-200 px-3 dark:border-white/10">
         <span className="truncate text-[13px] font-medium text-slate-600 dark:text-slate-300">
-          Preview · {target.kind === "react" ? "React · " : ""}
-          {target.path}
+          Preview · {target.kind === "react" ? "React · " : ""}{target.path}
         </span>
         <div className="ml-auto flex items-center gap-0.5">
           {deviceButton("desktop", "Desktop width", <Monitor size={15} />)}
           {deviceButton("tablet", "Tablet width (768px)", <Tablet size={15} />)}
-          {deviceButton(
-            "mobile",
-            "Mobile width (390px)",
-            <Smartphone size={15} />,
-          )}
+          {deviceButton("mobile", "Mobile width (390px)", <Smartphone size={15} />)}
           <button
             type="button"
             title="Reload preview"

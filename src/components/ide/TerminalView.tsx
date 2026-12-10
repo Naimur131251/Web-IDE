@@ -15,11 +15,7 @@ interface TerminalViewProps {
   onLoginClick: () => void;
 }
 
-export default function TerminalView({
-  tree,
-  user,
-  onLoginClick,
-}: TerminalViewProps) {
+export default function TerminalView({ tree, user, onLoginClick }: TerminalViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<Socket | null>(null);
   const treeRef = useRef(tree);
@@ -125,8 +121,8 @@ export default function TerminalView({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
         <p className="text-sm text-slate-400">
-          Terminal ব্যবহার করতে login লাগবে — প্রতিটা user নিজের আলাদা sandbox
-          container পায়।
+          Terminal ব্যবহার করতে login লাগবে — প্রতিটা user নিজের আলাদা
+          sandbox container পায়।
         </p>
         <button
           type="button"
@@ -141,10 +137,7 @@ export default function TerminalView({
 
   return (
     <div className="relative h-full">
-      <div
-        ref={containerRef}
-        className="h-full w-full overflow-hidden px-2 py-1"
-      />
+      <div ref={containerRef} className="h-full w-full overflow-hidden px-2 py-1" />
       {status !== "connected" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#181818]/95 px-4 text-center">
           {status === "connecting" ? (
@@ -163,11 +156,7 @@ export default function TerminalView({
                 onClick={() => void connect()}
                 className="flex items-center gap-2 rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-600"
               >
-                {status === "idle" ? (
-                  <PlugZap size={15} />
-                ) : (
-                  <RotateCcw size={15} />
-                )}
+                {status === "idle" ? <PlugZap size={15} /> : <RotateCcw size={15} />}
                 {status === "idle" ? "Terminal চালু করো" : "আবার চেষ্টা করো"}
               </button>
             </>

@@ -1,25 +1,16 @@
 "use client";
 
-import {
-  Blocks,
-  Files,
-  GitBranch,
-  KeyRound,
-  Search,
-  Settings,
-} from "lucide-react";
+import { Blocks, Files, GitBranch, KeyRound, Search, Settings } from "lucide-react";
 
-export type SidePanel = "explorer" | "git" | "secrets";
+export type SidePanel = "explorer" | "git" | "secrets" | "settings";
 
 interface ActivityBarProps {
   activePanel: SidePanel | null;
   onSelectPanel: (panel: SidePanel) => void;
+  onQuickOpen: () => void;
 }
 
-export default function ActivityBar({
-  activePanel,
-  onSelectPanel,
-}: ActivityBarProps) {
+export default function ActivityBar({ activePanel, onSelectPanel, onQuickOpen }: ActivityBarProps) {
   const itemClass = (active: boolean) =>
     `relative grid size-11 place-items-center transition ${
       active
@@ -45,32 +36,17 @@ export default function ActivityBar({
   return (
     <nav className="flex w-12 shrink-0 flex-col items-center border-r border-slate-200 bg-slate-100 py-1 dark:border-white/10 dark:bg-[#181818]">
       {item("explorer", "Explorer", <Files size={22} strokeWidth={1.6} />)}
-      <button
-        type="button"
-        aria-label="Search (coming soon)"
-        title="Search — coming in a later phase"
-        className={itemClass(false)}
-      >
+      <button type="button" onClick={onQuickOpen} aria-label="Quick open file (Ctrl+P)" title="Quick open — Ctrl+P" className={itemClass(false)}>
         <Search size={22} strokeWidth={1.6} />
       </button>
       {item("git", "Source Control", <GitBranch size={22} strokeWidth={1.6} />)}
       {item("secrets", "Env Secrets", <KeyRound size={22} strokeWidth={1.6} />)}
-      <button
-        type="button"
-        aria-label="Extensions (coming soon)"
-        title="Extensions — later phase"
-        className={itemClass(false)}
-      >
+      <button type="button" aria-label="Extensions (coming soon)" title="Extensions — later phase" className={itemClass(false)}>
         <Blocks size={22} strokeWidth={1.6} />
       </button>
-      <button
-        type="button"
-        aria-label="Settings (coming soon)"
-        title="Settings — Phase 10"
-        className={`${itemClass(false)} mt-auto`}
-      >
-        <Settings size={22} strokeWidth={1.6} />
-      </button>
+      <div className="mt-auto">
+        {item("settings", "Settings", <Settings size={22} strokeWidth={1.6} />)}
+      </div>
     </nav>
   );
 }

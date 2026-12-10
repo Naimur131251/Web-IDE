@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Keyboard, Loader2, Trash2, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { AlertTriangle, CircleAlert, Info, Keyboard, Loader2, Trash2, X } from "lucide-react";
+import type { Problem } from "@/lib/problems";
 import dynamic from "next/dynamic";
 import type { TreeNode } from "@/lib/workspace";
 
 const TerminalView = dynamic(() => import("./TerminalView"), { ssr: false });
 
-type PanelTab = "output" | "input" | "problems" | "terminal";
+export type PanelTab = "output" | "input" | "problems" | "terminal";
 
 export interface OutputLine {
   text: string;
@@ -24,6 +25,10 @@ interface BottomPanelProps {
   onStdinChange: (value: string) => void;
   onClearOutput: () => void;
   onClose: () => void;
+  problems: Problem[];
+  onProblemClick: (problem: Problem) => void;
+  tab: PanelTab;
+  onTabChange: (tab: PanelTab) => void;
 }
 
 const LINE_CLASS: Record<OutputLine["kind"], string> = {
@@ -44,8 +49,11 @@ export default function BottomPanel({
   onStdinChange,
   onClearOutput,
   onClose,
+  problems,
+  onProblemClick,
+  tab,
+  onTabChange: setTab,
 }: BottomPanelProps) {
-  const [tab, setTab] = useState<PanelTab>("output");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Keep the newest output in view.
@@ -67,38 +75,23 @@ export default function BottomPanel({
       }`}
     >
       <div className="flex items-center gap-4 px-4">
-        <button
-          type="button"
-          onClick={() => setTab("output")}
-          className={tabClass(tab === "output")}
-        >
+        <button type="button" onClick={() => setTab("output")} className={tabClass(tab === "output")}>
           Output
-          {running && (
-            <Loader2 size={12} className="animate-spin text-emerald-500" />
-          )}
+          {running && <Loader2 size={12} className="animate-spin text-emerald-500" />}
         </button>
-        <button
-          type="button"
-          onClick={() => setTab("input")}
-          className={tabClass(tab === "input")}
-        >
+        <button type="button" onClick={() => setTab("input")} className={tabClass(tab === "input")}>
           <Keyboard size={12} /> Input
-          {stdin.trim() && (
-            <span className="size-1.5 rounded-full bg-emerald-500" />
+          {stdin.trim() && <span className="size-1.5 rounded-full bg-emerald-500" />}
+        </button>
+        <button type="button" onClick={() => setTab("problems")} className={tabClass(tab === "problems")}>
+          Problems
+          {problems.length > 0 && (
+            <span className="rounded-full bg-red-500/15 px-1.5 py-px text-[10px] font-semibold text-red-500 dark:text-red-400">
+              {problems.length}
+            </span>
           )}
         </button>
-        <button
-          type="button"
-          onClick={() => setTab("problems")}
-          className={tabClass(tab === "problems")}
-        >
-          Problems
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("terminal")}
-          className={tabClass(tab === "terminal")}
-        >
+        <button type="button" onClick={() => setTab("terminal")} className={tabClass(tab === "terminal")}>
           Terminal
         </button>
         <div className="ml-auto flex items-center gap-1">
@@ -131,8 +124,7 @@ export default function BottomPanel({
         <div className="flex flex-1 flex-col px-4 pb-3">
           <p className="pb-1.5 text-[12px] text-slate-400 dark:text-slate-500">
             Program input (stdin) — Python-এর <code>input()</code>, C++-এর{" "}
-            <code>cin</code>-এর জন্য এখানে লিখে Run দাও। JavaScript-এ input চলবে
-            না।
+            <code>cin</code>-এর জন্য এখানে লিখে Run দাও। JavaScript-এ input চলবে না।
           </p>
           <textarea
             value={stdin}
@@ -154,19 +146,46 @@ export default function BottomPanel({
               </p>
             ) : (
               outputLines.map((line, i) => (
-                <p
-                  key={i}
-                  className={`whitespace-pre-wrap ${LINE_CLASS[line.kind]}`}
-                >
+                <p key={i} className={`whitespace-pre-wrap ${LINE_CLASS[line.kind]}`}>
                   {line.text}
                 </p>
               ))
             ))}
-          {tab === "problems" && (
-            <p className="text-slate-400 dark:text-slate-500">
-              No problems detected.
-            </p>
-          )}
+          {tab === "problems" &&
+            (problems.length === 0 ? (
+              <p className="text-slate-400 dark:text-slate-500">
+                কোনো problem নেই — ESLint আর TypeScript দুটোই খুশি। 🎉
+              </p>
+            ) : (
+              <ul className="space-y-0.5 font-sans">
+                {problems.map((problem, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => onProblemClick(problem)}
+                      className="flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[13px] transition hover:bg-slate-100 dark:hover:bg-white/5"
+                    >
+                      {problem.severity === "error" ? (
+                        <CircleAlert size={14} className="mt-0.5 shrink-0 text-red-500" />
+                      ) : problem.severity === "warning" ? (
+                        <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-500" />
+                      ) : (
+                        <Info size={14} className="mt-0.5 shrink-0 text-sky-500" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="text-slate-700 dark:text-slate-200">{problem.message}</span>{" "}
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          {problem.source}
+                          {problem.ruleId ? ` · ${problem.ruleId}` : ""} — {problem.path}:
+                          {problem.line}:{problem.column}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+
         </div>
       )}
     </section>

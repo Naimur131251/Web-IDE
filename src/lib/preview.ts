@@ -5,18 +5,14 @@ export function htmlFiles(tree: TreeNode[], prefix = ""): string[] {
   const result: string[] = [];
   for (const node of tree) {
     const path = prefix ? `${prefix}/${node.name}` : node.name;
-    if (node.type === "folder")
-      result.push(...htmlFiles(node.children ?? [], path));
+    if (node.type === "folder") result.push(...htmlFiles(node.children ?? [], path));
     else if (/\.html?$/i.test(node.name)) result.push(path);
   }
   return result;
 }
 
 /** Pick the preview entry: active HTML file, else index.html, else first HTML. */
-export function previewEntry(
-  tree: TreeNode[],
-  activePath: string | null,
-): string | null {
+export function previewEntry(tree: TreeNode[], activePath: string | null): string | null {
   if (activePath && /\.html?$/i.test(activePath)) return activePath;
   const files = htmlFiles(tree);
   return files.find((f) => f === "index.html") ?? files[0] ?? null;
@@ -25,18 +21,9 @@ export function previewEntry(
 export type PreviewTarget = { kind: "html" | "react"; path: string };
 
 const REACT_ENTRY_CANDIDATES = [
-  "src/main.jsx",
-  "src/main.tsx",
-  "src/index.jsx",
-  "src/index.tsx",
-  "main.jsx",
-  "main.tsx",
-  "index.jsx",
-  "index.tsx",
-  "src/App.jsx",
-  "src/App.tsx",
-  "App.jsx",
-  "App.tsx",
+  "src/main.jsx", "src/main.tsx", "src/index.jsx", "src/index.tsx",
+  "main.jsx", "main.tsx", "index.jsx", "index.tsx",
+  "src/App.jsx", "src/App.tsx", "App.jsx", "App.tsx",
 ];
 
 /** React entry file if this looks like a React project, else null. */
@@ -68,8 +55,7 @@ export function previewTarget(
   if (activePath && /\.html?$/i.test(activePath)) {
     // A Vite-style index.html belongs to the React preview.
     const react = reactEntry(tree);
-    if (react && activePath === "index.html")
-      return { kind: "react", path: react };
+    if (react && activePath === "index.html") return { kind: "react", path: react };
     return { kind: "html", path: activePath };
   }
   const react = reactEntry(tree);
@@ -145,8 +131,7 @@ export function buildPreviewHtml(
     /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*>/gi,
     (tag, href: string) => {
       if (/^(https?:)?\/\//i.test(href) || href.startsWith("data:")) return tag;
-      if (!/rel=["']?stylesheet/i.test(tag) && !href.endsWith(".css"))
-        return tag;
+      if (!/rel=["']?stylesheet/i.test(tag) && !href.endsWith(".css")) return tag;
       const css = fileContent(tree, resolvePath(dir, href));
       if (css === null) return `<!-- ${href} not found -->`;
       return `<style>\n${css.replace(/<\/style/gi, "<\\/style")}\n</style>`;

@@ -9,10 +9,7 @@ interface TemplatePickerProps {
   onClose: () => void;
 }
 
-export default function TemplatePicker({
-  onPick,
-  onClose,
-}: TemplatePickerProps) {
+export default function TemplatePicker({ onPick, onClose }: TemplatePickerProps) {
   const [confirming, setConfirming] = useState<ProjectTemplate | null>(null);
 
   return (
@@ -35,8 +32,8 @@ export default function TemplatePicker({
         {confirming ? (
           <div className="mt-4">
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              <strong>{confirming.name}</strong> template নিলে বর্তমান
-              project-এর সব file বদলে যাবে। নিশ্চিত?
+              <strong>{confirming.name}</strong> template নিলে বর্তমান project-এর সব file বদলে
+              যাবে। নিশ্চিত?
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -64,10 +61,7 @@ export default function TemplatePicker({
                   onClick={() => setConfirming(template)}
                   className="flex w-full items-start gap-3 rounded-lg border border-slate-200 p-3 text-left transition hover:border-emerald-500 hover:bg-emerald-500/5 dark:border-white/10"
                 >
-                  <FileCode2
-                    size={20}
-                    className="mt-0.5 shrink-0 text-emerald-500"
-                  />
+                  <FileCode2 size={20} className="mt-0.5 shrink-0 text-emerald-500" />
                   <span>
                     <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
                       {template.name}

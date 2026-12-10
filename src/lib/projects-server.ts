@@ -52,8 +52,7 @@ export function parseProjectId(id: string): ObjectId | null {
 
 export function countFiles(nodes: TreeNode[]): number {
   return nodes.reduce(
-    (sum, node) =>
-      sum + (node.type === "file" ? 1 : countFiles(node.children ?? [])),
+    (sum, node) => sum + (node.type === "file" ? 1 : countFiles(node.children ?? [])),
     0,
   );
 }
