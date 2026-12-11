@@ -6,6 +6,7 @@ import {
   requireUser,
   type ProjectDoc,
 } from "@/lib/projects-server";
+import { rateLimit } from "@/lib/rate-limit";
 
 /** Fork a public project (or your own) into your account as a private copy. */
 export async function POST(
@@ -20,6 +21,8 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
+  const limited = rateLimit(`fork:${user.id}`, 30, 3_600_000);
+  if (limited) return limited;
   const objectId = parseProjectId((await params).id);
   if (!objectId) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
@@ -32,7 +35,10 @@ export async function POST(
 
   const existing = await projects.countDocuments({ userId: user.id });
   if (existing >= MAX_PROJECTS_PER_USER) {
-    return NextResponse.json({ error: "PROJECT_LIMIT" }, { status: 403 });
+    return NextResponse.json(
+      { error: "PROJECT_LIMIT", message: `সর্বোচ্চ ${MAX_PROJECTS_PER_USER}টা project রাখা যাবে — আগের কিছু delete করো।` },
+      { status: 403 },
+    );
   }
 
   const now = new Date();

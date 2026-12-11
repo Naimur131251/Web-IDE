@@ -30,21 +30,55 @@ export default function TerminalView({ tree, user, onLoginClick }: TerminalViewP
     setStatus("connecting");
     setMessage(null);
 
+    const fetchTicket = async () => {
+      const res = await fetch("/api/terminal-ticket");
+      const data = await res.json();
+      return { res, data };
+    };
+
     let ticket: string;
     let terminalUrl: string;
     try {
-      const res = await fetch("/api/terminal-ticket");
-      const data = await res.json();
+      let { res, data } = await fetchTicket();
       if (res.status === 503) {
         setStatus("error");
         setMessage(
-          "Terminal server এখনো setup করা হয়নি। VPS-এ server চালিয়ে NEXT_PUBLIC_TERMINAL_URL + TERMINAL_SECRET বসাতে হবে (server/README দেখো)।",
+          "Terminal server এখনো setup করা হয়নি। Server চালিয়ে NEXT_PUBLIC_TERMINAL_URL + TERMINAL_SECRET বসাতে হবে (server/README দেখো)।",
+        );
+        return;
+      }
+      if (res.status === 403) {
+        setStatus("error");
+        setMessage(
+          "Terminal এখন শুধু owner-এর account-এর জন্য চালু আছে। বাকি সব feature (editor, run, preview) সবার জন্য খোলা।",
         );
         return;
       }
       if (!res.ok) throw new Error(data.error ?? "ticket failed");
       ticket = data.ticket;
       terminalUrl = data.terminalUrl;
+
+      // Free hosts (Render) sleep after ~15 idle minutes and take
+      // about a minute to wake. Ping /health first so the wake-up
+      // happens before connecting, then take a FRESH ticket (the
+      // first one may expire during the wait).
+      setMessage("Terminal server জাগানো হচ্ছে… free host ঘুমিয়ে থাকলে এক minute পর্যন্ত লাগতে পারে।");
+      const wakeDeadline = Date.now() + 90_000;
+      let awake = false;
+      while (Date.now() < wakeDeadline) {
+        try {
+          await fetch(`${terminalUrl}/health`, { mode: "no-cors" });
+          awake = true;
+          break;
+        } catch {
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+      if (awake) {
+        ({ res, data } = await fetchTicket());
+        if (res.ok) ticket = data.ticket;
+      }
+      setMessage(null);
     } catch {
       setStatus("error");
       setMessage("Terminal ticket পাওয়া যায়নি। Login করা আছে কিনা দেখো।");
@@ -72,6 +106,7 @@ export default function TerminalView({ tree, user, onLoginClick }: TerminalViewP
       auth: { ticket },
       transports: ["websocket", "polling"],
       reconnection: false,
+      timeout: 60_000,
     });
     socketRef.current = socket;
 
@@ -142,8 +177,8 @@ export default function TerminalView({ tree, user, onLoginClick }: TerminalViewP
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#181818]/95 px-4 text-center">
           {status === "connecting" ? (
             <p className="flex items-center gap-2 text-sm text-slate-300">
-              <Loader2 size={16} className="animate-spin" /> Sandbox container
-              শুরু হচ্ছে…
+              <Loader2 size={16} className="animate-spin" />{" "}
+              {message ?? "Terminal শুরু হচ্ছে…"}
             </p>
           ) : (
             <>

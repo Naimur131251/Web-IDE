@@ -9,6 +9,7 @@ import {
   secretsCollection,
   secretsConfigured,
 } from "@/lib/secrets-server";
+import { rateLimit } from "@/lib/rate-limit";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -66,6 +67,8 @@ export async function PUT(request: Request, { params }: Params) {
       { status: 503 },
     );
   }
+  const limited = rateLimit(`secret:${ctx.user.id}`, 60, 60_000);
+  if (limited) return limited;
   let body: { key?: unknown; value?: unknown };
   try {
     body = await request.json();
@@ -81,7 +84,10 @@ export async function PUT(request: Request, { params }: Params) {
     );
   }
   if (value === null || value.length > MAX_SECRET_VALUE_LENGTH) {
-    return NextResponse.json({ error: "INVALID_VALUE" }, { status: 400 });
+    return NextResponse.json(
+      { error: "INVALID_VALUE", message: `Value সর্বোচ্চ ${MAX_SECRET_VALUE_LENGTH} অক্ষর হতে পারবে।` },
+      { status: 400 },
+    );
   }
   const existing = await ctx.secrets.findOne({
     projectId: id,

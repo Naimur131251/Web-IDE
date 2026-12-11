@@ -17,8 +17,8 @@ interface StatusBarProps {
 
 export default function StatusBar({ language, line, column, panelOpen, saved, onTogglePanel, problemCounts, tabSize, onProblemsClick }: StatusBarProps) {
   return (
-    <footer className="flex h-6 shrink-0 items-center gap-4 bg-emerald-600 px-3 text-[12px] text-white">
-      <span className="flex items-center gap-1">
+    <footer className="flex h-6 shrink-0 items-center gap-2.5 bg-emerald-600 sm:gap-4 px-3 text-[12px] text-white">
+      <span className="hidden items-center gap-1 sm:flex">
         <GitBranch size={13} />
         main
       </span>

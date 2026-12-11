@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import { getDb } from "./mongodb";
+import { LIMITS } from "./limits";
 
 /**
  * Per-project env secrets. Stored in their own collection, keyed by
@@ -58,5 +59,5 @@ export function decryptValue(stored: string): string | null {
 }
 
 export const SECRET_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-export const MAX_SECRETS_PER_PROJECT = 50;
-export const MAX_SECRET_VALUE_LENGTH = 4000;
+export const MAX_SECRETS_PER_PROJECT = LIMITS.maxSecretsPerProject;
+export const MAX_SECRET_VALUE_LENGTH = LIMITS.maxSecretValueLength;

@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import {
+  cleanProjectName,
   countFiles,
   MAX_PROJECTS_PER_USER,
-  MAX_TREE_BYTES,
   projectsCollection,
   requireUser,
+  validateTree,
   type ProjectDoc,
 } from "@/lib/projects-server";
+import { LIMITS } from "@/lib/limits";
+import { rateLimit } from "@/lib/rate-limit";
 import { TEMPLATES } from "@/lib/templates";
 
 /** List the logged-in user's projects (newest activity first). */
@@ -48,6 +51,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
+  const limited = rateLimit(`create-project:${user.id}`, 30, 3_600_000);
+  if (limited) return limited;
+
   let body: {
     name?: unknown;
     templateId?: unknown;
@@ -61,24 +67,39 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
 
-  const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
+  const name = cleanProjectName(body.name);
   if (!name) {
-    return NextResponse.json({ error: "NAME_REQUIRED" }, { status: 400 });
+    return NextResponse.json(
+      { error: "NAME_REQUIRED", message: `Project-এর নাম দাও (সর্বোচ্চ ${LIMITS.maxProjectNameLength} অক্ষর)।` },
+      { status: 400 },
+    );
   }
   const template = TEMPLATES.find((t) => t.id === body.templateId) ?? TEMPLATES[0];
 
   // ZIP import sends a ready-made tree instead of a template.
-  const importedTree = Array.isArray(body.tree) ? body.tree : null;
-  if (importedTree && JSON.stringify(importedTree).length > MAX_TREE_BYTES) {
-    return NextResponse.json({ error: "PROJECT_TOO_LARGE" }, { status: 413 });
+  let importedTree = null;
+  if (body.tree !== undefined) {
+    const checked = validateTree(body.tree);
+    if (!checked.ok) {
+      return NextResponse.json(
+        { error: checked.error, message: checked.message },
+        { status: checked.error === "PROJECT_TOO_LARGE" ? 413 : 400 },
+      );
+    }
+    importedTree = checked.tree;
   }
   const importedTabs = Array.isArray(body.openTabs)
-    ? body.openTabs.filter((t): t is string => typeof t === "string")
+    ? body.openTabs
+        .filter((t): t is string => typeof t === "string")
+        .slice(0, LIMITS.maxOpenTabs)
     : [];
 
   const existing = await projects.countDocuments({ userId: user.id });
   if (existing >= MAX_PROJECTS_PER_USER) {
-    return NextResponse.json({ error: "PROJECT_LIMIT" }, { status: 403 });
+    return NextResponse.json(
+      { error: "PROJECT_LIMIT", message: `সর্বোচ্চ ${MAX_PROJECTS_PER_USER}টা project রাখা যাবে — আগের কিছু delete করো।` },
+      { status: 403 },
+    );
   }
 
   const now = new Date();

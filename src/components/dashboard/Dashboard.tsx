@@ -25,6 +25,7 @@ import { signOut, useSession } from "@/lib/auth-client";
 import { TEMPLATES } from "@/lib/templates";
 import AuthDialog from "@/components/ide/AuthDialog";
 import ShareDialog from "@/components/ide/ShareDialog";
+import InstallBanner from "./InstallBanner";
 import { downloadProjectZip, readZipFile } from "@/lib/zip";
 
 interface ProjectSummary {
@@ -187,7 +188,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
         <h1 className="text-2xl font-bold">
           {user ? `স্বাগতম, ${user.name.split(" ")[0]}!` : "Web IDE-তে স্বাগতম!"}
         </h1>
@@ -197,6 +198,7 @@ export default function Dashboard() {
             : "Login ছাড়াই guest হিসেবে code লিখতে পারো, অথবা login করে project database-এ রাখো।"}
         </p>
 
+        <InstallBanner />
         {dbConfigured === false && (
           <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-[13px] text-amber-400">
             Database এখনো setup করা হয়নি — login আর cloud project বন্ধ আছে।{" "}
@@ -292,15 +294,21 @@ export default function Dashboard() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Project খোঁজো…"
-                  className="w-52 rounded-md border border-white/15 bg-[#1f1f1f] py-1.5 pl-8 pr-3 text-sm outline-none transition focus:border-emerald-500"
+                  className="w-40 rounded-md sm:w-52 border border-white/15 bg-[#1f1f1f] py-1.5 pl-8 pr-3 text-sm outline-none transition focus:border-emerald-500"
                 />
               </div>
             </div>
 
             {projects === null || sessionPending ? (
-              <p className="mt-6 flex items-center gap-2 text-sm text-slate-400">
-                <Loader2 size={15} className="animate-spin" /> Load হচ্ছে…
-              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Project load হচ্ছে">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="animate-pulse rounded-xl border border-white/10 bg-[#1c1c1c] p-5">
+                    <div className="h-4 w-2/3 rounded bg-white/10" />
+                    <div className="mt-3 h-3 w-1/3 rounded bg-white/10" />
+                    <div className="mt-6 h-8 w-24 rounded-md bg-white/10" />
+                  </div>
+                ))}
+              </div>
             ) : visibleProjects.length === 0 ? (
               <p className="mt-6 text-sm text-slate-400">
                 {search

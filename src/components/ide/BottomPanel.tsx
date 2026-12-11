@@ -71,10 +71,10 @@ export default function BottomPanel({
   return (
     <section
       className={`flex shrink-0 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#181818] ${
-        tab === "terminal" ? "h-72" : "h-52"
+        tab === "terminal" ? "h-56 sm:h-72" : "h-44 sm:h-52"
       }`}
     >
-      <div className="flex items-center gap-4 px-4">
+      <div className="flex items-center gap-3 overflow-x-auto px-3 sm:gap-4 sm:px-4">
         <button type="button" onClick={() => setTab("output")} className={tabClass(tab === "output")}>
           Output
           {running && <Loader2 size={12} className="animate-spin text-emerald-500" />}

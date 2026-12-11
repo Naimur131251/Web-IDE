@@ -1,3 +1,4 @@
+import { LIMITS } from "./limits";
 import { flattenTree } from "./zip";
 import type { TreeNode } from "./workspace";
 
@@ -35,7 +36,7 @@ export function diffTrees(current: TreeNode[], snapshot: TreeNode[] | null): Fil
 }
 
 const GUEST_KEY = "web-ide-guest-commits-v1";
-export const MAX_SNAPSHOTS = 50;
+export const MAX_SNAPSHOTS = LIMITS.maxSnapshots;
 
 export function loadGuestSnapshots(): Snapshot[] {
   try {

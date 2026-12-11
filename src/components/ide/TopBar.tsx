@@ -45,12 +45,12 @@ export default function TopBar({
   onLogout,
 }: TopBarProps) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-100 px-3 dark:border-white/10 dark:bg-[#181818]">
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b sm:gap-3 border-slate-200 bg-slate-100 px-3 dark:border-white/10 dark:bg-[#181818]">
       <div className="flex items-center gap-2">
         <span className="grid size-7 place-items-center rounded-md bg-emerald-500 text-white">
           <Code2 size={16} />
         </span>
-        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Web IDE</span>
+        <span className="hidden text-sm font-semibold text-slate-800 dark:text-slate-100 min-[420px]:block">Web IDE</span>
       </div>
 
       <Link
@@ -85,7 +85,7 @@ export default function TopBar({
             title="Fork this project"
             className="flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-600"
           >
-            <GitFork size={14} /> Fork
+            <GitFork size={14} /> <span className="hidden sm:inline">Fork</span>
           </button>
         )}
         {onShare && (
@@ -93,7 +93,7 @@ export default function TopBar({
             type="button"
             onClick={onShare}
             title="Share link"
-            className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+            className="hidden size-8 min-[420px]:grid place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
           >
             <Share2 size={16} />
           </button>
@@ -103,7 +103,7 @@ export default function TopBar({
           onClick={onDownloadZip}
           title="Download as ZIP"
           aria-label="Download as ZIP"
-          className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+          className="hidden size-8 sm:grid place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
         >
           <Download size={16} />
         </button>
@@ -113,7 +113,7 @@ export default function TopBar({
             onClick={onFormat}
             title="Format file — Prettier (Shift+Alt+F)"
             aria-label="Format file"
-            className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+            className="hidden size-8 sm:grid place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
           >
             <WandSparkles size={16} />
           </button>
@@ -128,7 +128,7 @@ export default function TopBar({
               : "border-slate-300 text-slate-600 hover:bg-slate-200 dark:border-white/15 dark:text-slate-300 dark:hover:bg-white/10"
           }`}
         >
-          <MonitorPlay size={14} /> Preview
+          <MonitorPlay size={14} /> <span className="hidden sm:inline">Preview</span>
         </button>
         {running ? (
           <button
@@ -155,7 +155,7 @@ export default function TopBar({
           type="button"
           onClick={onToggleTheme}
           aria-label="Toggle theme"
-          className="grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+          className="hidden size-8 min-[420px]:grid place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
         >
           {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
         </button>
@@ -188,7 +188,7 @@ export default function TopBar({
             className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-200 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
           >
             <LogIn size={14} />
-            Login
+            <span className="hidden sm:inline">Login</span>
           </button>
         )}
       </div>

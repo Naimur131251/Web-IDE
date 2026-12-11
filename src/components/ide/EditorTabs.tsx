@@ -26,7 +26,7 @@ export default function EditorTabs({
   }
 
   return (
-    <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#181818]">
+    <div className="flex h-10 shrink-0 sm:h-9 items-stretch overflow-x-auto border-b border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#181818]">
       {openTabs.map((path) => {
         const active = path === activePath;
         const name = path.split("/").pop() ?? path;
@@ -75,7 +75,7 @@ export default function EditorTabs({
                 type="button"
                 aria-label={`Close ${name}`}
                 onClick={() => onClose(path)}
-                className="grid size-5 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-slate-800 group-hover:opacity-100 dark:hover:bg-white/10 dark:hover:text-white"
+                className="grid size-6 place-items-center rounded text-slate-400 opacity-100 sm:size-5 md:opacity-0 transition hover:bg-slate-200 hover:text-slate-800 group-hover:opacity-100 dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X size={13} />
               </button>

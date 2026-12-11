@@ -238,7 +238,7 @@ export default function Explorer({
   );
 
   return (
-    <aside className="relative flex w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#1f1f1f]">
+    <aside className="relative flex w-60 shrink-0 max-md:fixed max-md:bottom-6 max-md:left-11 max-md:top-12 max-md:z-30 max-md:w-[min(19rem,calc(100vw-2.75rem))] max-md:shadow-2xl flex-col border-r border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#1f1f1f]">
       <div className="flex items-center px-4 pb-1 pt-3">
         <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
           Explorer

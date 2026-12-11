@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { LIMITS } from "@/lib/limits";
 
 /**
  * Code execution proxy.
@@ -33,8 +35,8 @@ const PISTON_LANGUAGES: Record<Language, { language: string; version: string; fi
   javascript: { language: "javascript", version: "18.15.0", file: "main.js" },
 };
 
-const MAX_CODE_BYTES = 100_000;
-const MAX_STDIN_BYTES = 10_000;
+const MAX_CODE_BYTES = LIMITS.maxRunCodeBytes;
+const MAX_STDIN_BYTES = LIMITS.maxRunStdinBytes;
 const RUN_TIMEOUT_MS = 60_000;
 
 interface RunResult {
@@ -105,6 +107,8 @@ async function runWithPiston(
 }
 
 export async function POST(request: Request) {
+  const limited = rateLimit(`run:${clientIp(request)}`, 30, 60_000);
+  if (limited) return limited;
   let body: { language?: unknown; code?: unknown; stdin?: unknown };
   try {
     body = await request.json();
@@ -122,7 +126,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "EMPTY_CODE" }, { status: 400 });
   }
   if (code.length > MAX_CODE_BYTES || stdin.length > MAX_STDIN_BYTES) {
-    return NextResponse.json({ error: "TOO_LARGE" }, { status: 413 });
+    return NextResponse.json(
+      { error: "TOO_LARGE", message: "Code বা input খুব বড় — code সর্বোচ্চ 100KB, input 10KB।" },
+      { status: 413 },
+    );
   }
 
   const started = Date.now();

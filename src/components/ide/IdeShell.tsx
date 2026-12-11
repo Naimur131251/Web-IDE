@@ -128,6 +128,12 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const user = session?.user ?? null;
 
   useEffect(() => {
+    // Phones start with the drawer closed so the editor is visible.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.innerWidth < 768) setSidePanel(null);
+  }, []);
+
+  useEffect(() => {
     fetch("/api/config")
       .then((res) => res.json())
       .then((data) => setDbConfigured(Boolean(data.dbConfigured)))
@@ -278,6 +284,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const openFile = useCallback((path: string) => {
     setOpenTabs((tabs) => (tabs.includes(path) ? tabs : [...tabs, path]));
     setActivePath(path);
+    if (window.innerWidth < 768) setSidePanel(null);
   }, []);
 
   const closeTab = useCallback(
@@ -691,8 +698,22 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
 
   if (loadState === "loading") {
     return (
-      <div className="flex h-dvh items-center justify-center gap-2 bg-[#1e1e1e] text-sm text-slate-400">
-        <Loader2 size={16} className="animate-spin" /> Project load হচ্ছে…
+      <div className="flex h-dvh flex-col bg-[#1e1e1e]" aria-label="Project load হচ্ছে">
+        <div className="flex h-12 items-center gap-3 border-b border-white/10 px-3">
+          <div className="size-7 animate-pulse rounded-md bg-white/10" />
+          <div className="h-4 w-40 animate-pulse rounded bg-white/10" />
+          <div className="ml-auto flex items-center gap-2 text-sm text-slate-400">
+            <Loader2 size={16} className="animate-spin" /> Project load হচ্ছে…
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1">
+          <div className="hidden w-60 animate-pulse border-r border-white/10 bg-white/5 md:block" />
+          <div className="flex-1 space-y-3 p-6">
+            {[72, 56, 84, 48, 64].map((w) => (
+              <div key={w} className="h-3.5 animate-pulse rounded bg-white/10" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -812,6 +833,14 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
             }
             onQuickOpen={() => setPalette("files")}
           />
+          {sidePanel && (
+            <button
+              type="button"
+              aria-label="Panel বন্ধ করো"
+              onClick={() => setSidePanel(null)}
+              className="fixed inset-x-0 bottom-6 top-12 z-20 bg-black/40 md:hidden"
+            />
+          )}
           {sidePanel === "settings" && (
             <SettingsPanel settings={settings} onChange={setSettings} />
           )}

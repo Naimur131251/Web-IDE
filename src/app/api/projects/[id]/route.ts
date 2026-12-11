@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import {
+  cleanProjectName,
+  cleanRepoUrl,
   commitsCollection,
-  MAX_TREE_BYTES,
   parseProjectId,
   projectsCollection,
   requireUser,
+  validateTree,
 } from "@/lib/projects-server";
+import { LIMITS } from "@/lib/limits";
 import { secretsCollection } from "@/lib/secrets-server";
-import type { TreeNode } from "@/lib/workspace";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -75,14 +77,17 @@ export async function PUT(request: Request, { params }: Params) {
   } catch {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
-  if (!Array.isArray(body.tree)) {
-    return NextResponse.json({ error: "INVALID_TREE" }, { status: 400 });
-  }
-  if (JSON.stringify(body.tree).length > MAX_TREE_BYTES) {
-    return NextResponse.json({ error: "PROJECT_TOO_LARGE" }, { status: 413 });
+  const checked = validateTree(body.tree);
+  if (!checked.ok) {
+    return NextResponse.json(
+      { error: checked.error, message: checked.message },
+      { status: checked.error === "PROJECT_TOO_LARGE" ? 413 : 400 },
+    );
   }
   const openTabs = Array.isArray(body.openTabs)
-    ? body.openTabs.filter((t): t is string => typeof t === "string")
+    ? body.openTabs
+        .filter((t): t is string => typeof t === "string")
+        .slice(0, LIMITS.maxOpenTabs)
     : [];
   const activePath = typeof body.activePath === "string" ? body.activePath : null;
 
@@ -90,7 +95,7 @@ export async function PUT(request: Request, { params }: Params) {
     { _id: objectId, userId: user.id },
     {
       $set: {
-        tree: body.tree as TreeNode[],
+        tree: checked.tree,
         openTabs,
         activePath,
         updatedAt: new Date(),
@@ -132,17 +137,28 @@ export async function PATCH(request: Request, { params }: Params) {
   } = {
     updatedAt: new Date(),
   };
-  if (typeof body.name === "string" && body.name.trim()) {
-    update.name = body.name.trim().slice(0, 80);
+  if (body.name !== undefined) {
+    const name = cleanProjectName(body.name);
+    if (!name) {
+      return NextResponse.json(
+        { error: "INVALID_NAME", message: `নাম ঠিক নেই (সর্বোচ্চ ${LIMITS.maxProjectNameLength} অক্ষর)।` },
+        { status: 400 },
+      );
+    }
+    update.name = name;
   }
   if (body.visibility === "private" || body.visibility === "public") {
     update.visibility = body.visibility;
   }
-  if (typeof body.repoUrl === "string") {
-    const repoUrl = body.repoUrl.trim().slice(0, 300);
-    update.repoUrl = repoUrl === "" ? null : repoUrl;
-  } else if (body.repoUrl === null) {
-    update.repoUrl = null;
+  if (body.repoUrl !== undefined) {
+    const repoUrl = cleanRepoUrl(body.repoUrl);
+    if (repoUrl === undefined) {
+      return NextResponse.json(
+        { error: "INVALID_REPO_URL", message: "শুধু https://github.com/... link দেওয়া যাবে।" },
+        { status: 400 },
+      );
+    }
+    update.repoUrl = repoUrl;
   }
 
   const result = await projects.updateOne(

@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import {
   commitsCollection,
   countFiles,
-  MAX_TREE_BYTES,
   parseProjectId,
   projectsCollection,
   requireUser,
+  validateTree,
 } from "@/lib/projects-server";
+import { LIMITS } from "@/lib/limits";
+import { rateLimit } from "@/lib/rate-limit";
 import { MAX_SNAPSHOTS } from "@/lib/snapshots";
-import type { TreeNode } from "@/lib/workspace";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -56,6 +57,8 @@ export async function POST(request: Request, { params }: Params) {
   if ("error" in ctx) {
     return NextResponse.json({ error: ctx.error }, { status: ctx.status });
   }
+  const limited = rateLimit(`commit:${ctx.user.id}`, 60, 3_600_000);
+  if (limited) return limited;
   let body: { message?: unknown; tree?: unknown };
   try {
     body = await request.json();
@@ -64,18 +67,19 @@ export async function POST(request: Request, { params }: Params) {
   }
   const message =
     typeof body.message === "string" && body.message.trim()
-      ? body.message.trim().slice(0, 200)
+      ? body.message.trim().slice(0, LIMITS.maxCommitMessageLength)
       : "";
   if (!message) {
     return NextResponse.json({ error: "MESSAGE_REQUIRED" }, { status: 400 });
   }
-  if (!Array.isArray(body.tree)) {
-    return NextResponse.json({ error: "INVALID_TREE" }, { status: 400 });
+  const checked = validateTree(body.tree);
+  if (!checked.ok) {
+    return NextResponse.json(
+      { error: checked.error, message: checked.message },
+      { status: checked.error === "PROJECT_TOO_LARGE" ? 413 : 400 },
+    );
   }
-  if (JSON.stringify(body.tree).length > MAX_TREE_BYTES) {
-    return NextResponse.json({ error: "PROJECT_TOO_LARGE" }, { status: 413 });
-  }
-  const tree = body.tree as TreeNode[];
+  const tree = checked.tree;
   const doc = {
     projectId: id,
     ownerId: ctx.user.id,

@@ -103,7 +103,7 @@ export default function PreviewPanel({
   );
 
   return (
-    <section className="flex w-[45%] min-w-72 shrink-0 flex-col border-l border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#181818]">
+    <section className="flex w-[45%] min-w-72 shrink-0 flex-col max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:min-w-0 border-l border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#181818]">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-slate-200 px-3 dark:border-white/10">
         <span className="truncate text-[13px] font-medium text-slate-600 dark:text-slate-300">
           Preview · {target.kind === "react" ? "React · " : ""}{target.path}

@@ -31,3 +31,14 @@ body {
 *::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Keyboard focus must stay visible (Phase 12 polish) */
+:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 1px;
+}
+
+/* No double-tap zoom delay on controls; keep pinch zoom available */
+button, a, input, select, textarea, label {
+  touch-action: manipulation;
+}

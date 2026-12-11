@@ -1,6 +1,6 @@
 "use client";
 
-import { Blocks, Files, GitBranch, KeyRound, Search, Settings } from "lucide-react";
+import { Files, GitBranch, KeyRound, Search, Settings } from "lucide-react";
 
 export type SidePanel = "explorer" | "git" | "secrets" | "settings";
 
@@ -34,16 +34,13 @@ export default function ActivityBar({ activePanel, onSelectPanel, onQuickOpen }:
   );
 
   return (
-    <nav className="flex w-12 shrink-0 flex-col items-center border-r border-slate-200 bg-slate-100 py-1 dark:border-white/10 dark:bg-[#181818]">
+    <nav className="relative z-40 flex w-11 shrink-0 flex-col sm:w-12 items-center border-r border-slate-200 bg-slate-100 py-1 dark:border-white/10 dark:bg-[#181818]">
       {item("explorer", "Explorer", <Files size={22} strokeWidth={1.6} />)}
       <button type="button" onClick={onQuickOpen} aria-label="Quick open file (Ctrl+P)" title="Quick open — Ctrl+P" className={itemClass(false)}>
         <Search size={22} strokeWidth={1.6} />
       </button>
       {item("git", "Source Control", <GitBranch size={22} strokeWidth={1.6} />)}
       {item("secrets", "Env Secrets", <KeyRound size={22} strokeWidth={1.6} />)}
-      <button type="button" aria-label="Extensions (coming soon)" title="Extensions — later phase" className={itemClass(false)}>
-        <Blocks size={22} strokeWidth={1.6} />
-      </button>
       <div className="mt-auto">
         {item("settings", "Settings", <Settings size={22} strokeWidth={1.6} />)}
       </div>

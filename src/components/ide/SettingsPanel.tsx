@@ -66,7 +66,7 @@ export default function SettingsPanel({ settings, onChange }: SettingsPanelProps
   );
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-[#181818]">
+    <aside className="flex w-64 shrink-0 max-md:fixed max-md:bottom-6 max-md:left-11 max-md:top-12 max-md:z-30 max-md:w-[min(19rem,calc(100vw-2.75rem))] max-md:shadow-2xl flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-[#181818]">
       <div className="mb-2 flex items-center gap-2">
         <SettingsIcon size={15} className="text-emerald-500" />
         <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Settings</h2>

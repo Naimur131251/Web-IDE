@@ -261,7 +261,7 @@ function IconButton({
 
 function PanelShell({ children }: { children: React.ReactNode }) {
   return (
-    <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-[#181818]">
+    <aside className="flex w-72 shrink-0 max-md:fixed max-md:bottom-6 max-md:left-11 max-md:top-12 max-md:z-30 max-md:w-[min(19rem,calc(100vw-2.75rem))] max-md:shadow-2xl flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-[#181818]">
       <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
         <KeyRound size={13} /> Env Secrets
       </h2>

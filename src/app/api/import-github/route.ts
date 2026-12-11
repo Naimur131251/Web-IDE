@@ -6,6 +6,7 @@ import {
   requireUser,
   type ProjectDoc,
 } from "@/lib/projects-server";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -28,6 +29,9 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
+
+  const limited = rateLimit(`import:${user.id}`, 10, 3_600_000);
+  if (limited) return limited;
 
   let body: { url?: unknown; branch?: unknown };
   try {
