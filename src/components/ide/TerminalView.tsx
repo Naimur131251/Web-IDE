@@ -137,6 +137,35 @@ export default function TerminalView({ tree, user, onLoginClick }: TerminalViewP
 
     term.onData((data) => socket.emit("terminal:input", data));
 
+    // Copy/paste like VS Code terminal: Ctrl+Shift+C / Ctrl+Shift+V,
+    // Ctrl+C copies when text is selected (otherwise it interrupts),
+    // right-click copies the selection or pastes when nothing is selected.
+    const copySelection = () => {
+      const text = term.getSelection();
+      if (text) void navigator.clipboard?.writeText(text).catch(() => {});
+      return Boolean(text);
+    };
+    const pasteClipboard = () => {
+      void navigator.clipboard?.readText()
+        .then((text) => { if (text) socket.emit("terminal:input", text); })
+        .catch(() => {});
+    };
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.type !== "keydown") return true;
+      const key = e.key.toLowerCase();
+      if (e.ctrlKey && e.shiftKey && key === "c") { copySelection(); return false; }
+      if (e.ctrlKey && e.shiftKey && key === "v") { pasteClipboard(); return false; }
+      if (e.ctrlKey && !e.shiftKey && key === "c" && term.hasSelection()) {
+        copySelection(); term.clearSelection(); return false;
+      }
+      return true;
+    });
+    containerRef.current.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (term.hasSelection()) { copySelection(); term.clearSelection(); }
+      else pasteClipboard();
+    });
+
     const resizeObserver = new ResizeObserver(() => {
       fit.fit();
       socket.emit("terminal:resize", { cols: term.cols, rows: term.rows });
