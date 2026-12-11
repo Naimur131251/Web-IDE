@@ -6,11 +6,12 @@
 
 Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same engine powering VS Code).
 
-[![Live Demo](https://shields.io)](https://naimur-web-ide.vercel.app)
-[![Next.js](https://shields.io)](https://nextjs.org)
-[![TypeScript](https://shields.io)](https://typescriptlang.org)
-[![Monaco Editor](https://shields.io)](https://github.io)
-[![MongoDB](https://shields.io)](https://mongodb.com)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-naimur--web--ide.vercel.app-00c853?style=for-the-badge&logo=vercel&logoColor=white)](https://naimur-web-ide.vercel.app)
+[![Next.js](https://img.shields.io/badge/Next.js%2016-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Monaco Editor](https://img.shields.io/badge/Monaco%20Editor-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white)](https://microsoft.github.io/monaco-editor/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com)
+
 
 [🚀 Live Demo](https://naimur-web-ide.vercel.app) • [✨ Features](#-features) • [🛠️ Tech Stack](#️-tech-stack) • [⚡ Quick Start](#-getting-started) • [🗺️ Roadmap](#️-roadmap)
 
