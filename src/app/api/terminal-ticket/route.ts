@@ -8,11 +8,9 @@ import { rateLimit } from "@/lib/rate-limit";
  * server. The terminal server verifies it with the same
  * TERMINAL_SECRET, so it never needs database access.
  *
- * When TERMINAL_OWNER_EMAIL is set (host-shell mode on a free host
- * like Render, where there is no Docker sandbox), only that one
- * account gets a ticket — everyone else gets 403. The email also
- * travels inside the signed ticket so the terminal server can
- * enforce the same rule on its side.
+ * The email travels inside the signed ticket: on a host without
+ * Docker (e.g. Render free) the owner account gets the full shell
+ * and every other logged-in user gets the restricted terminal.
  */
 export async function GET(request: Request) {
   const secret = process.env.TERMINAL_SECRET;
@@ -24,16 +22,6 @@ export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
-
-  const ownerEmail = (process.env.TERMINAL_OWNER_EMAIL || "")
-    .trim()
-    .toLowerCase();
-  if (
-    ownerEmail &&
-    (session.user.email || "").trim().toLowerCase() !== ownerEmail
-  ) {
-    return NextResponse.json({ error: "TERMINAL_OWNER_ONLY" }, { status: 403 });
   }
 
   const limited = rateLimit(`ticket:${session.user.id}`, 30, 60_000);
