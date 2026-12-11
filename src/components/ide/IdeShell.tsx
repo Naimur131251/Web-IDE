@@ -78,6 +78,41 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
   const [settings, setSettings] = useState<EditorSettings>(DEFAULT_SETTINGS);
   const theme = settings.theme;
   const settingsLoadedRef = useRef(false);
+  const [sideWidth, setSideWidth] = useState(240);
+  const [panelHeight, setPanelHeight] = useState(208);
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    try {
+      const raw = localStorage.getItem("web-ide-layout-v1");
+      if (raw) {
+        const saved = JSON.parse(raw) as { sideWidth?: number; panelHeight?: number };
+        if (saved.sideWidth) setSideWidth(Math.min(520, Math.max(160, saved.sideWidth)));
+        if (saved.panelHeight) setPanelHeight(Math.min(600, Math.max(100, saved.panelHeight)));
+      }
+    } catch { /* ignore */ }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  const saveLayout = (next: { sideWidth: number; panelHeight: number }) => {
+    try { localStorage.setItem("web-ide-layout-v1", JSON.stringify(next)); } catch { /* ignore */ }
+  };
+  const startDrag = (kind: "side" | "panel") => (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX, startY = e.clientY;
+    const startW = sideWidth, startH = panelHeight;
+    let w = startW, h = startH;
+    document.body.style.cursor = kind === "side" ? "col-resize" : "row-resize";
+    document.body.style.userSelect = "none";
+    const move = (ev: PointerEvent) => {
+      if (kind === "side") { w = Math.min(520, Math.max(160, startW + ev.clientX - startX)); setSideWidth(w); }
+      else { h = Math.min(600, Math.max(100, startH + startY - ev.clientY)); setPanelHeight(h); }
+    };
+    const up = () => {
+      document.body.style.cursor = ""; document.body.style.userSelect = "";
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      saveLayout({ sideWidth: w, panelHeight: h });
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     setSettings(loadSettings());
@@ -841,6 +876,8 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               className="fixed inset-x-0 bottom-6 top-12 z-20 bg-black/40 md:hidden"
             />
           )}
+          {sidePanel && (
+            <div className="ide-side relative hidden shrink-0 md:flex" style={{ width: sideWidth }}>
           {sidePanel === "settings" && (
             <SettingsPanel settings={settings} onChange={setSettings} />
           )}
@@ -892,6 +929,31 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               onNewFromTemplate={() => setTemplatePickerOpen(true)}
             />
           )}
+            <div
+              role="separator" aria-orientation="vertical" title="Drag করে বড়-ছোট করো (double-click: reset)"
+              onPointerDown={startDrag("side")}
+              onDoubleClick={() => { setSideWidth(240); saveLayout({ sideWidth: 240, panelHeight }); }}
+              className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none hover:bg-emerald-500/40 active:bg-emerald-500/60"
+            />
+            </div>
+          )}
+          {/* Mobile drawer panels render outside the resizable wrapper */}
+          <div className="md:hidden">
+          {sidePanel === "settings" && (
+            <SettingsPanel settings={settings} onChange={setSettings} />
+          )}
+          {sidePanel === "git" && (
+            <SourceControlPanel mode={mode} projectId={projectId} tree={tree} readOnly={readOnly} repoUrl={repoUrl} onRepoUrlChange={setRepoUrl}
+              onRestore={(restored) => { setTree(restored); setOpenTabs((tabs) => tabs.filter((path) => findNode(restored, path)?.type === "file")); setActivePath((current) => current && findNode(restored, current)?.type === "file" ? current : null); }}
+              onNotice={(text) => setOutputLines((lines) => [...lines, { text, kind: "success" }])} />
+          )}
+          {sidePanel === "secrets" && (
+            <SecretsPanel mode={mode} projectId={projectId} readOnly={readOnly} loggedIn={Boolean(user)} onLoginClick={() => setAuthDialogOpen(true)} onSecretsChange={setEnvSecrets} />
+          )}
+          {sidePanel === "explorer" && (
+            <Explorer projectName={projectName} readOnly={readOnly} tree={tree} activePath={activePath} dirtyPaths={dirtyPaths} onOpenFile={openFile} onCreate={handleCreate} onRename={handleRename} onDelete={handleDelete} onNewFromTemplate={() => setTemplatePickerOpen(true)} />
+          )}
+          </div>
 
           <main className="flex min-w-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
@@ -939,7 +1001,15 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
               )}
             </div>
             {panelOpen && (
+              <>
+              <div
+                role="separator" aria-orientation="horizontal" title="Drag করে বড়-ছোট করো (double-click: reset)"
+                onPointerDown={startDrag("panel")}
+                onDoubleClick={() => { setPanelHeight(208); saveLayout({ sideWidth, panelHeight: 208 }); }}
+                className="relative z-20 h-1.5 shrink-0 cursor-row-resize touch-none hover:bg-emerald-500/40 active:bg-emerald-500/60"
+              />
               <BottomPanel
+                height={panelHeight}
                 tree={tree}
                 user={user ? { name: user.name } : null}
                 onLoginClick={() => setAuthDialogOpen(true)}
@@ -956,6 +1026,7 @@ export default function IdeShell({ mode, projectId }: IdeShellProps) {
                 tab={panelTab}
                 onTabChange={setPanelTab}
               />
+              </>
             )}
             </div>
             {previewOpen && previewTarget(tree, activePath) && (

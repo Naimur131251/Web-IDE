@@ -28,6 +28,7 @@ interface BottomPanelProps {
   problems: Problem[];
   onProblemClick: (problem: Problem) => void;
   tab: PanelTab;
+  height?: number;
   onTabChange: (tab: PanelTab) => void;
 }
 
@@ -52,6 +53,7 @@ export default function BottomPanel({
   problems,
   onProblemClick,
   tab,
+  height,
   onTabChange: setTab,
 }: BottomPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -70,9 +72,8 @@ export default function BottomPanel({
 
   return (
     <section
-      className={`flex shrink-0 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#181818] ${
-        tab === "terminal" ? "h-56 sm:h-72" : "h-44 sm:h-52"
-      }`}
+      style={height ? { height } : undefined}
+      className="flex shrink-0 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#181818]"
     >
       <div className="flex items-center gap-3 overflow-x-auto px-3 sm:gap-4 sm:px-4">
         <button type="button" onClick={() => setTab("output")} className={tabClass(tab === "output")}>

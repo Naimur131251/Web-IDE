@@ -42,3 +42,8 @@ body {
 button, a, input, select, textarea, label {
   touch-action: manipulation;
 }
+
+/* Resizable side panel: inner panel fills the dragged width on desktop. */
+@media (min-width: 768px) {
+  .ide-side > aside { width: 100% !important; }
+}
