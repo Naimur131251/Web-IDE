@@ -12,7 +12,6 @@ Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same e
 [![Monaco Editor](https://img.shields.io/badge/Monaco%20Editor-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white)](https://microsoft.github.io/monaco-editor/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com)
 
-
 [🚀 Live Demo](https://naimur-web-ide.vercel.app) • [✨ Features](#-features) • [🛠️ Tech Stack](#️-tech-stack) • [⚡ Quick Start](#-getting-started) • [🗺️ Roadmap](#️-roadmap)
 
 </div>
@@ -26,15 +25,16 @@ Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same e
     <td width="50%" valign="top">
       <h3>📝 Pro Code Editor</h3>
       <ul>
-        <li><b>Monaco Core:</b> Syntax highlighting, minimap, IntelliSense, hover info & go-to-definition</li>
+        <li><b>Monaco Core:</b> Syntax highlighting, minimap, IntelliSense, hover info &amp; go-to-definition</li>
         <li><b>File Explorer:</b> Nested folders with create, rename, and delete actions</li>
-        <li><b>Smart Tooling:</b> In-browser Prettier formatting & real-time ESLint squiggles</li>
+        <li><b>Smart Tooling:</b> In-browser Prettier formatting &amp; real-time ESLint squiggles</li>
         <li><b>Templates:</b> Blank, HTML/CSS/JS, Python, C++, and React starters</li>
-        <li><b>Themes & Settings:</b> Dark/light mode, custom font sizes, word wrap & tab sizes</li>
+        <li><b>Resizable Layout:</b> Drag the sidebar and bottom panel like VS Code (double-click to reset)</li>
+        <li><b>Themes &amp; Settings:</b> Dark/light mode, custom font sizes, word wrap &amp; tab sizes</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>▶️ Instant Run & Live Preview</h3>
+      <h3>▶️ Instant Run &amp; Live Preview</h3>
       <ul>
         <li><b>Multi-Language Runner:</b> Run JS (Web Worker), Python, C, C++, and Java with <code>stdin</code> support</li>
         <li><b>Live Web Preview:</b> Real-time HTML/CSS/JS rendering with console forwarding</li>
@@ -45,21 +45,21 @@ Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same e
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>☁️ Projects, Cloud & Sharing</h3>
+      <h3>☁️ Projects, Cloud &amp; Sharing</h3>
       <ul>
         <li><b>Zero-Friction Guest Mode:</b> Start coding immediately with browser auto-save</li>
         <li><b>Cloud Sync:</b> Email/password accounts backed by MongoDB</li>
-        <li><b>Share & Fork:</b> Public read-only share links & one-click project forking</li>
+        <li><b>Share &amp; Fork:</b> Public read-only share links &amp; one-click project forking</li>
         <li><b>Import / Export:</b> Import any public GitHub repo or download/upload ZIPs</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🔐 Security, Terminal & PWA</h3>
+      <h3>🔐 Security, Terminal &amp; PWA</h3>
       <ul>
-        <li><b>Isolated Terminal:</b> Real <code>xterm.js</code> shell running in sandboxed Docker containers</li>
-        <li><b>Version Control:</b> Track file diffs, commit snapshots & restore history</li>
-        <li><b>Encrypted Secrets:</b> Project env variables injected via <code>process.env</code> & <code>window.__ENV__</code></li>
-        <li><b>Mobile Ready:</b> Responsive drawer layout & installable PWA with offline support</li>
+        <li><b>Terminal for Everyone:</b> Real <code>xterm.js</code> terminal with copy/paste — a safe restricted shell for users (run Python/Node/C++), full shell for the owner, Docker sandbox mode for VPS hosting</li>
+        <li><b>Version Control:</b> Track file diffs, commit snapshots &amp; restore history</li>
+        <li><b>Encrypted Secrets:</b> Project env variables injected via <code>process.env</code> &amp; <code>window.__ENV__</code></li>
+        <li><b>Mobile Ready:</b> Responsive drawer layout &amp; installable PWA with offline support</li>
       </ul>
     </td>
   </tr>
@@ -81,6 +81,7 @@ Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same e
 | <kbd>Ctrl</kbd> + <kbd>`</kbd> | Toggle bottom terminal / problems panel |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Run current code |
 | <kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>F</kbd> | Format document with Prettier |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> / <kbd>V</kbd> | Copy / paste in terminal |
 
 </details>
 
@@ -94,7 +95,7 @@ Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same e
 | **UI & Styling** | Tailwind CSS v4, Lucide Icons |
 | **Code Engine** | Monaco Editor, Prettier (Standalone), ESLint (Browser), Sucrase (JSX) |
 | **Auth & Database** | Better Auth (Email/Password), MongoDB |
-| **Sandboxed Terminal** | xterm.js, Socket.io, node-pty, Docker (Separate Microservice) |
+| **Terminal** | xterm.js, Socket.io, node-pty (separate microservice; restricted shell or Docker sandbox) |
 
 ---
 
@@ -102,7 +103,7 @@ Built with **Next.js 16**, **TypeScript**, and the **Monaco Editor** (the same e
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com
+git clone <your-repo-url>
 cd web-ide
 npm install
 ```
@@ -124,8 +125,9 @@ cp .env.example .env.local
 | `MONGODB_DB` | Optional | Database name (default: `web_ide_db`) |
 | `BETTER_AUTH_SECRET` | Auth / Cloud | Random secret key for auth sessions |
 | `BETTER_AUTH_URL` | Production | Your deployed production URL |
-| `NEXT_PUBLIC_TERMINAL_URL` | Terminal | URL of the separate Docker terminal server |
+| `NEXT_PUBLIC_TERMINAL_URL` | Terminal | URL of the separate terminal server |
 | `TERMINAL_SECRET` | Terminal | Shared secret key with the terminal server |
+| `TERMINAL_OWNER_EMAIL` | Terminal | Account that gets the full shell; everyone else gets the restricted shell |
 | `GITHUB_TOKEN` | Optional | Increases GitHub repo import API rate limits |
 | `CODE_RUNNER_URL` | Optional | Self-hosted Piston code execution runner URL |
 
@@ -142,7 +144,7 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser to start
 ## 🚀 Deployment
 
 * **Frontend (Web App):** Deploy directly to **Vercel**. Set the root directory to this folder and add your environment variables in the Vercel dashboard.
-* **Terminal Server:** The real-time terminal is a standalone Node.js service requiring a VPS with Docker installed. Refer to the terminal server's `README.md` for container setup.
+* **Terminal Server:** The real-time terminal is a standalone Node.js service (see the terminal server's `README.md`). It runs anywhere Node runs; a VPS with Docker unlocks the full per-user sandbox mode.
 
 ---
 
@@ -150,10 +152,13 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser to start
 
 - [x] Multi-language code execution & live React/Web preview
 - [x] GitHub repo importer & ZIP export
-- [x] Sandboxed Docker terminal & encrypted environment secrets
+- [x] Terminal for all users (restricted shell) & encrypted environment secrets
+- [ ] 🐳 Full Docker sandbox per user on a VPS — `npm install`, dev servers (Next.js/Vite/Express) with live preview ports
 - [ ] 🤖 Built-in AI coding assistant
 - [ ] 👥 Real-time multiplayer live collaboration
 - [ ] 🔄 Direct GitHub push via OAuth
+- [ ] 📦 npm package support in React preview
+- [ ] 🖼️ Project-local images in web preview
 
 ---
 
